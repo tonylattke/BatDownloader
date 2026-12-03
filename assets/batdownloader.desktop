@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=BatDownloader
+Comment=Gestor de descargas con navegador integrado, filecrypt, X e Instagram
+Exec=BatDownloader %U
+Icon=batdownloader
+Terminal=false
+Categories=Network;FileTransfer;
+StartupWMClass=BatDownloader

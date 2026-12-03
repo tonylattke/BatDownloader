@@ -1,0 +1,11 @@
+build/
+build-*/
+out/
+.vs/
+.vscode/
+*.user
+CMakeUserPresets.json
+.deps/
+build-windows.log
+aqtinstall.log
+__pycache__/
