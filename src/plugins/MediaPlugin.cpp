@@ -73,10 +73,7 @@ QStringList MediaPlugin::ytDlpArguments(const QString &url, const QString &folde
     const QString ffmpeg = ToolManager::instance()->path(ToolManager::Ffmpeg);
     if (!ffmpeg.isEmpty())
         args << QStringLiteral("--ffmpeg-location") << QFileInfo(ffmpeg).absolutePath();
-    const QString cookies =
-        ToolManager::instance()->exportCookies(MediaExtractor::cookieDomains(LinkUtils::hostOf(QUrl(url))));
-    if (!cookies.isEmpty())
-        args << QStringLiteral("--cookies") << cookies;
+    args << MediaExtractor::cookieArgs(url);
     args << QStringLiteral("--") << url;
     return args;
 }

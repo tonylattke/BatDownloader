@@ -266,6 +266,17 @@ void SettingsPage::buildSocial()
                     {tr("Mejor calidad"), tr("Hasta 1080p"), tr("Hasta 720p"), tr("Hasta 480p"), tr("Solo audio (MP3)")}));
     f->addRow(tr("Subcarpeta dentro de la carpeta de descargas"), line(QStringLiteral("social/subfolder")));
     f->addRow(tr("Plantilla de nombre de yt-dlp"), line(QStringLiteral("social/template")));
+    f->addRow(tr("Si no hay sesión en el navegador integrado, usar las cookies de"),
+              combo(QStringLiteral("social/cookieSource"),
+                    {tr("Ninguno (solo el navegador integrado)"), QStringLiteral("Firefox"), QStringLiteral("Chrome"),
+                     QStringLiteral("Edge"), QStringLiteral("Brave"), QStringLiteral("Opera"), QStringLiteral("Vivaldi"),
+                     QStringLiteral("Chromium")}));
+    auto *cookieHint = new QLabel(tr("Para stories de Instagram y contenido privado hace falta sesión iniciada. Lo más fiable es "
+                                     "iniciarla en la pestaña Navegador. Con Chrome, Edge y otros basados en Chromium, Windows "
+                                     "cifra las cookies y yt-dlp puede no leerlas (ciérralos antes); Firefox funciona sin problemas."));
+    cookieHint->setWordWrap(true);
+    cookieHint->setStyleSheet(QStringLiteral("color:#6c7382;"));
+    f->addRow(cookieHint);
 }
 
 void SettingsPage::buildTools()

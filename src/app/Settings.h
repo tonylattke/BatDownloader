@@ -62,6 +62,8 @@ public:
     int socialQuality() const { return value(QStringLiteral("social/quality")).toInt(); } // 0 mejor, 1 1080p, 2 720p, 3 480p, 4 solo audio
     QString socialSubfolder() const { return value(QStringLiteral("social/subfolder")).toString(); }
     QString socialTemplate() const { return value(QStringLiteral("social/template")).toString(); }
+    // 0 solo el navegador integrado; 1.. cookies de Firefox, Chrome, Edge... si no hay sesión en el integrado
+    int socialCookieSource() const { return value(QStringLiteral("social/cookieSource")).toInt(); }
 
     // Herramientas externas (vacío = buscar automáticamente)
     QString toolPath(const QString &tool) const { return value(QStringLiteral("tools/") + tool).toString(); }

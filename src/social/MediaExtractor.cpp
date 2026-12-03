@@ -1,9 +1,13 @@
 #include "MediaExtractor.h"
 
+#include "app/Settings.h"
+#include "browser/BrowserService.h"
 #include "core/LinkUtils.h"
 #include "extract/ToolManager.h"
 
 #include <QJsonArray>
+#include <QNetworkCookie>
+#include <QDateTime>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QPointer>
@@ -206,6 +210,78 @@ QStringList MediaExtractor::cookieDomains(const QString &host)
     return {base};
 }
 
+bool MediaExtractor::hasSession(const QString &host)
+{
+    CookieJar *jar = BrowserService::instance()->cookieJar();
+    if (!jar)
+        return false;
+    QByteArray sessionCookie;
+    if (host.contains(QStringLiteral("instagram")))
+        sessionCookie = "sessionid";
+    else if (host.contains(QStringLiteral("twitter")) || host == QStringLiteral("x.com") || host.endsWith(QStringLiteral(".x.com")))
+        sessionCookie = "auth_token";
+    else
+        return !ToolManager::instance()->exportCookies(cookieDomains(host)).isEmpty();
+    const QStringList domains = cookieDomains(host);
+    const QDateTime now = QDateTime::currentDateTimeUtc();
+    for (const QNetworkCookie &c : jar->cookies()) {
+        if (c.name() != sessionCookie || c.value().isEmpty())
+            continue;
+        if (!c.isSessionCookie() && c.expirationDate().isValid() && c.expirationDate() < now)
+            continue;
+        QString d = c.domain();
+        if (d.startsWith(QLatin1Char('.')))
+            d.remove(0, 1);
+        for (const QString &want : domains)
+            if (d == want || d.endsWith(QLatin1Char('.') + want))
+                return true;
+    }
+    return false;
+}
+
+QString MediaExtractor::externalCookieBrowser()
+{
+    // Mismo orden que el desplegable de Opciones › Redes sociales
+    static const QStringList names = {QString(), QStringLiteral("firefox"), QStringLiteral("chrome"), QStringLiteral("edge"),
+                                      QStringLiteral("brave"), QStringLiteral("opera"), QStringLiteral("vivaldi"),
+                                      QStringLiteral("chromium")};
+    const int index = Settings::instance()->socialCookieSource();
+    return index > 0 && index < names.size() ? names.at(index) : QString();
+}
+
+QStringList MediaExtractor::cookieArgs(const QString &url)
+{
+    const QString host = LinkUtils::hostOf(QUrl(url));
+    const QString file = ToolManager::instance()->exportCookies(cookieDomains(host));
+    if (!file.isEmpty() && hasSession(host))
+        return {QStringLiteral("--cookies"), file};
+    const QString browser = externalCookieBrowser();
+    if (!browser.isEmpty())
+        return {QStringLiteral("--cookies-from-browser"), browser};
+    if (!file.isEmpty())
+        return {QStringLiteral("--cookies"), file};
+    return {};
+}
+
+bool MediaExtractor::requiresLogin(const QUrl &url)
+{
+    const QString host = LinkUtils::hostOf(url);
+    // Las stories y highlights de Instagram solo se ven con sesión iniciada
+    return host.contains(QStringLiteral("instagram")) && url.path().startsWith(QStringLiteral("/stories/"));
+}
+
+bool MediaExtractor::looksLikeLoginError(const QString &error)
+{
+    static const QStringList markers = {QStringLiteral("log in"), QStringLiteral("login"), QStringLiteral("logged"),
+                                        QStringLiteral("authentication"), QStringLiteral("authenticate"),
+                                        QStringLiteral("--cookies"), QStringLiteral("AuthRequired"),
+                                        QStringLiteral("AuthorizationError")};
+    for (const QString &m : markers)
+        if (error.contains(m, Qt::CaseInsensitive))
+            return true;
+    return false;
+}
+
 void MediaExtractor::runTool(const QString &program, const QStringList &args, std::function<void(int, QByteArray, QString)> done)
 {
     auto *process = new QProcess(this);
@@ -237,10 +313,7 @@ void MediaExtractor::runGalleryDl(const QString &url, std::function<void(QList<M
         return;
     }
     QStringList args{QStringLiteral("-j")};
-    const QString cookies = ToolManager::instance()->exportCookies(cookieDomains(LinkUtils::hostOf(QUrl(url))));
-    if (!cookies.isEmpty())
-        args << QStringLiteral("--cookies") << cookies;
-    args << url;
+    args << cookieArgs(url) << url;
     runTool(exe, args, [done](int code, const QByteArray &out, const QString &err) {
         const QList<MediaItem> items = parseGalleryDl(out);
         if (items.isEmpty())
@@ -261,10 +334,7 @@ void MediaExtractor::runYtDlp(const QString &url, std::function<void(QList<Media
     const QUrl parsed(url);
     if (parsed.query().contains(QStringLiteral("list=")) || parsed.path().contains(QStringLiteral("/playlist")))
         args << QStringLiteral("--flat-playlist");
-    const QString cookies = ToolManager::instance()->exportCookies(cookieDomains(LinkUtils::hostOf(parsed)));
-    if (!cookies.isEmpty())
-        args << QStringLiteral("--cookies") << cookies;
-    args << url;
+    args << cookieArgs(url) << url;
     runTool(exe, args, [done, url](int code, const QByteArray &out, const QString &err) {
         const QList<MediaItem> items = parseYtDlp(out, url);
         if (items.isEmpty())
@@ -278,13 +348,37 @@ void MediaExtractor::extract(const QString &url, Done done)
 {
     const QString host = LinkUtils::hostOf(QUrl(url));
     QPointer<MediaExtractor> self(this);
+    // Sin sesión, explica qué hacer en vez de mostrar solo el error en inglés de yt-dlp
+    const bool loggedIn = hasSession(host) || !externalCookieBrowser().isEmpty();
+    done = [done, host, loggedIn, url](const QList<MediaItem> &items, const QString &error) {
+        if (!items.isEmpty() || (!looksLikeLoginError(error) && !(requiresLogin(QUrl(url)) && !loggedIn))) {
+            done(items, error);
+            return;
+        }
+        QString site = host;
+        if (host.contains(QStringLiteral("instagram")))
+            site = QStringLiteral("Instagram");
+        else if (host.contains(QStringLiteral("twitter")) || host == QStringLiteral("x.com") || host.endsWith(QStringLiteral(".x.com")))
+            site = QStringLiteral("X");
+        QString help;
+        if (!hasSession(host))
+            help = tr("%1 exige iniciar sesión para este contenido y no hay sesión iniciada en el navegador integrado. "
+                      "Pulsa «Iniciar sesión en %1», entra con tu cuenta y vuelve a pulsar «Analizar». "
+                      "También puedes usar las cookies de tu navegador habitual en Opciones › Redes sociales.")
+                       .arg(site);
+        else
+            help = tr("%1 ha rechazado la sesión del navegador integrado (puede haber caducado o la cuenta no tiene acceso). "
+                      "Vuelve a iniciar sesión en %1 desde la pestaña Navegador y reinténtalo.")
+                       .arg(site);
+        done(items, error.isEmpty() ? help : help + QStringLiteral("\n\n") + error);
+    };
     if (!isSocialHost(host)) {
         runYtDlp(url, [done](const QList<MediaItem> &items, const QString &error) { done(items, error); });
         return;
     }
     // X/Instagram: gallery-dl encuentra fotos y vídeos; yt-dlp como respaldo (y al revés)
-    const bool twitterWithoutLogin = !host.contains(QStringLiteral("instagram"))
-                                     && ToolManager::instance()->exportCookies(cookieDomains(host)).isEmpty();
+    const bool twitterWithoutLogin = !host.contains(QStringLiteral("instagram")) && !hasSession(host)
+                                     && externalCookieBrowser().isEmpty();
     auto first = [this, twitterWithoutLogin](const QString &u, std::function<void(QList<MediaItem>, QString)> cb) {
         if (twitterWithoutLogin)
             runYtDlp(u, cb);

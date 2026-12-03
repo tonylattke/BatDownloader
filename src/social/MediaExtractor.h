@@ -4,6 +4,7 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QUrl>
 #include <QVariantMap>
 
 #include <functional>
@@ -41,6 +42,15 @@ public:
 
     static bool isSocialHost(const QString &host);
     static QStringList cookieDomains(const QString &host);
+    // ¿Hay sesión iniciada en ese sitio en el navegador integrado? (Instagram: sessionid, X: auth_token)
+    static bool hasSession(const QString &host);
+    // Argumentos de cookies para yt-dlp/gallery-dl: sesión del navegador integrado o,
+    // si no la hay, --cookies-from-browser con el navegador elegido en Opciones
+    static QStringList cookieArgs(const QString &url);
+    // Nombre para --cookies-from-browser según Opciones › Redes sociales ("" = ninguno)
+    static QString externalCookieBrowser();
+    static bool looksLikeLoginError(const QString &error);
+    static bool requiresLogin(const QUrl &url);
 
 private:
     void runGalleryDl(const QString &url, std::function<void(QList<MediaItem>, QString)> done);

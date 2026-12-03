@@ -63,6 +63,7 @@ const QHash<QString, QVariant> &defaults()
         {QStringLiteral("social/quality"), 0},
         {QStringLiteral("social/subfolder"), QStringLiteral("Redes sociales")},
         {QStringLiteral("social/template"), QStringLiteral("%(uploader|Desconocido)s - %(title).80B [%(id)s].%(ext)s")},
+        {QStringLiteral("social/cookieSource"), 0},
 
         {QStringLiteral("ui/closeToTray"), false},
         {QStringLiteral("ui/notifications"), true},
