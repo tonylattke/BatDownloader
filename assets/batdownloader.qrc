@@ -1,5 +1,6 @@
 <RCC>
     <qresource prefix="/">
         <file>logo.png</file>
+        <file alias="i18n/batdownloader_en.ts">../translations/batdownloader_en.ts</file>
     </qresource>
 </RCC>

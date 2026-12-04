@@ -1,6 +1,10 @@
 #pragma once
 
 #include "DownloadTask.h"
+#include "plugins/Plugin.h"
+
+#include <atomic>
+#include <memory>
 
 #include <QElapsedTimer>
 #include <QFile>
@@ -25,6 +29,8 @@ struct HttpJob {
     bool rejectHtml = false;  // una página web en lugar del archivo es un error
     FileExistsAction existsPolicy = FileExistsAction::Ask;
     std::function<FileExistsAction(const QString &path)> askExists;
+    PostProcessFn postProcess;    // ver ResolveResult::postProcess
+    QString postProcessLabel;
 };
 
 // Descarga HTTP propia:
@@ -64,6 +70,8 @@ private:
     void chunkError(int i, const QString &message, int status);
     void onChunkComplete();
     void finishIfDone();
+    void runPostProcess();
+    void completeFile();
     void restartFresh();
     void tick();
     bool loadState();
@@ -90,4 +98,9 @@ private:
     bool m_probeFinishedEarly = false;
     bool m_stopped = false;
     bool m_ended = false;
+    // Post-proceso en marcha (otro hilo)
+    bool m_postProcessing = false;
+    std::shared_ptr<std::atomic<qint64>> m_postDone;
+    std::shared_ptr<std::atomic<bool>> m_postCancel;
+    QTimer m_postTimer;
 };

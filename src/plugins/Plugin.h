@@ -1,5 +1,8 @@
 #pragma once
 
+#include <atomic>
+#include <functional>
+
 #include "core/DownloadLink.h"
 
 #include <QList>
@@ -43,6 +46,12 @@ struct CrawledLink {
     QString comment;
 };
 
+// Trabajo sobre el archivo descargado (en otro hilo): lee input, escribe output y
+// devuelve "" si todo fue bien o el error. done = bytes procesados; si cancel se
+// activa, debe terminar cuanto antes (devolviendo cualquier error).
+using PostProcessFn = std::function<QString(const QString &input, const QString &output, std::atomic<qint64> *done,
+                                            const std::atomic<bool> *cancel)>;
+
 // Cómo descargar un enlace
 struct ResolveResult {
     enum Kind {
@@ -65,6 +74,10 @@ struct ResolveResult {
     int waitSeconds = 0;
     QString error;
     bool retryable = true;
+    // Http: se ejecuta en otro hilo al terminar la descarga, antes de renombrar el
+    // archivo (p. ej. descifrar Mega). Ver PostProcessFn.
+    PostProcessFn postProcess;
+    QString postProcessLabel;   // "Descifrando..."
 
     static ResolveResult http(const QUrl &url, const QString &fileName = {}, const QVariantMap &headers = {})
     {
@@ -113,6 +126,8 @@ public:
     virtual bool isCrawler() const { return false; }
     // Necesita que el usuario intervenga en el navegador (se resuelve de uno en uno)
     virtual bool needsUser() const { return false; }
+    // Máximo de descargas a la vez con este plugin (0 = sin límite propio)
+    virtual int maxParallel() const { return 0; }
 
     virtual void crawl(const LinkRequest &request, CrawlFn done)
     {

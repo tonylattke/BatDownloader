@@ -1,3 +1,4 @@
+#include "Language.h"
 #include "MainWindow.h"
 #include "SingleInstance.h"
 #include "Theme.h"
@@ -22,6 +23,9 @@ int main(int argc, char *argv[])
     // Con la ventana oculta en la bandeja la aplicación sigue viva
     QApplication::setQuitOnLastWindowClosed(false);
 
+    // Antes de crear ninguna ventana (y de la ayuda de la línea de órdenes)
+    Language::install(&app);
+
     QCommandLineParser parser;
     parser.setApplicationDescription(QCoreApplication::translate("main", "BatDownloader: gestor de descargas"));
     parser.addHelpOption();
@@ -29,12 +33,16 @@ int main(int argc, char *argv[])
     parser.addPositionalArgument(QCoreApplication::translate("main", "enlaces"),
                                  QCoreApplication::translate("main", "Enlaces (o archivos .txt con enlaces) para el Capturador."),
                                  QStringLiteral("[enlaces...]"));
+    // Uso interno: la aplicación se reinicia (cambio de idioma) y espera a que se cierre la anterior
+    QCommandLineOption restartOption(QStringLiteral("restart"));
+    restartOption.setFlags(QCommandLineOption::HiddenFromHelp);
+    parser.addOption(restartOption);
     parser.process(app);
 
     // Si ya hay una ventana abierta, los enlaces van a ella
     const QStringList arguments = parser.positionalArguments();
     SingleInstance instance;
-    if (!instance.start(arguments))
+    if (!instance.start(arguments, parser.isSet(restartOption) ? 20000 : 100))
         return 0;
 
     Theme::apply(app);

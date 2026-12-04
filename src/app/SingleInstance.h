@@ -20,7 +20,8 @@ public:
 
     // true si este proceso es la instancia principal (y empieza a escuchar);
     // false si ya había otra: las rutas se le han enviado y hay que salir
-    bool start(const QStringList &paths);
+    // waitMs: cuánto esperar a que se libere el bloqueo (al reiniciar, la anterior aún está cerrándose)
+    bool start(const QStringList &paths, int waitMs = 100);
 
 Q_SIGNALS:
     void openRequested(const QStringList &paths);   // URLs o rutas absolutas (vacío = solo traer al frente)

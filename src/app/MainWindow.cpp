@@ -20,6 +20,8 @@
 #include "plugins/GofilePlugin.h"
 #include "plugins/MediaPlugin.h"
 #include "plugins/MediafirePlugin.h"
+#include "plugins/MegaPlugin.h"
+#include "plugins/OneFichierPlugin.h"
 #include "plugins/PixeldrainPlugin.h"
 #include "plugins/PluginRegistry.h"
 #include "social/SocialTab.h"
@@ -114,6 +116,8 @@ void MainWindow::buildPlugins()
     m_registry->add(new GofilePlugin);
     m_registry->add(new PixeldrainPlugin);
     m_registry->add(new MediafirePlugin);
+    m_registry->add(new MegaPlugin);
+    m_registry->add(new OneFichierPlugin);
     m_registry->add(new MediaPlugin);
     m_registry->add(new BrowserHosterPlugin);
     m_registry->add(new DirectHttpPlugin);
@@ -518,6 +522,11 @@ void MainWindow::connectSignals()
 
     connect(Settings::instance(), &Settings::changed, this, &MainWindow::applySettings);
     connect(m_settingsPage, &SettingsPage::clearBrowserDataRequested, this, [] { BrowserService::instance()->clearCookies(); });
+    connect(m_settingsPage, &SettingsPage::restartRequested, this, [this] {
+        m_restarting = true;
+        m_quitting = true;
+        close();
+    });
 }
 
 void MainWindow::applySettings(const QString &key)
@@ -1072,6 +1081,7 @@ void MainWindow::closeEvent(QCloseEvent *event)
         && QMessageBox::question(this, tr("Salir"), tr("Hay descargas en curso. Se guardará lo descargado y se reanudará al volver. ¿Salir?"))
                != QMessageBox::Yes) {
         m_quitting = false;
+        m_restarting = false;
         event->ignore();
         return;
     }
@@ -1083,5 +1093,7 @@ void MainWindow::closeEvent(QCloseEvent *event)
     if (m_tray)
         m_tray->hide();
     event->accept();
+    if (m_restarting)
+        QProcess::startDetached(QCoreApplication::applicationFilePath(), {QStringLiteral("--restart")});
     QApplication::quit();
 }

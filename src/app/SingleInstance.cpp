@@ -22,11 +22,11 @@ SingleInstance::SingleInstance(QObject *parent)
     QDir().mkpath(m_dir + QStringLiteral("/requests"));
 }
 
-bool SingleInstance::start(const QStringList &paths)
+bool SingleInstance::start(const QStringList &paths, int waitMs)
 {
     m_lock = std::make_unique<QLockFile>(m_dir + QStringLiteral("/batdownloader.lock"));
     m_lock->setStaleLockTime(0);   // el bloqueo de un proceso que ya no existe se descarta solo
-    if (m_lock->tryLock(100)) {
+    if (m_lock->tryLock(waitMs)) {
         // Instancia principal: atiende las peticiones de las siguientes
         m_watcher = new QFileSystemWatcher({m_dir + QStringLiteral("/requests")}, this);
         connect(m_watcher, &QFileSystemWatcher::directoryChanged, this, [this] {

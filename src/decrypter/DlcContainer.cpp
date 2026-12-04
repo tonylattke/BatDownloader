@@ -1,5 +1,7 @@
 #include "DlcContainer.h"
 
+#include <QCoreApplication>
+
 #include "third_party/Aes128.h"
 
 #include <QRegularExpression>
@@ -119,7 +121,7 @@ QByteArray decryptWithServiceReply(const QByteArray &encrypted, const QByteArray
     const QByteArray rc = m.hasMatch() ? QByteArray::fromBase64(cleanBase64(m.captured(1).toLatin1())) : QByteArray();
     if (rc.size() < 16) {
         if (error)
-            *error = QStringLiteral("El servicio de JDownloader no devolvió la clave del contenedor "
+            *error = QCoreApplication::translate("Dlc", "El servicio de JDownloader no devolvió la clave del contenedor "
                                     "(puede haber alcanzado su límite de peticiones; inténtalo más tarde)");
         return {};
     }
@@ -131,7 +133,7 @@ QByteArray decryptWithServiceReply(const QByteArray &encrypted, const QByteArray
     const auto xml = QByteArray::fromBase64Encoding(cleanBase64(plain), QByteArray::AbortOnBase64DecodingErrors);
     if (!xml || !xml.decoded.contains("<dlc")) {
         if (error)
-            *error = QStringLiteral("No se pudo descifrar el contenedor DLC (clave incorrecta o archivo dañado)");
+            *error = QCoreApplication::translate("Dlc", "No se pudo descifrar el contenedor DLC (clave incorrecta o archivo dañado)");
         return {};
     }
     return xml.decoded;
@@ -185,14 +187,14 @@ QList<Package> parseXml(const QByteArray &xml, QString *error)
         }
     }
     if (r.hasError() && error)
-        *error = QStringLiteral("XML del contenedor DLC no válido: %1").arg(r.errorString());
+        *error = QCoreApplication::translate("Dlc", "XML del contenedor DLC no válido: %1").arg(r.errorString());
     // Paquetes vacíos fuera
     QList<Package> out;
     for (const Package &p : std::as_const(packages))
         if (!p.files.isEmpty())
             out << p;
     if (out.isEmpty() && error && error->isEmpty())
-        *error = QStringLiteral("El contenedor DLC no contiene enlaces");
+        *error = QCoreApplication::translate("Dlc", "El contenedor DLC no contiene enlaces");
     return out;
 }
 

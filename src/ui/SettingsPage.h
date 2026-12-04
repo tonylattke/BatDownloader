@@ -21,6 +21,7 @@ public:
 
 Q_SIGNALS:
     void clearBrowserDataRequested();
+    void restartRequested();
 
 private:
     QFormLayout *addSection(const QString &title, const QIcon &icon, const QString &description);

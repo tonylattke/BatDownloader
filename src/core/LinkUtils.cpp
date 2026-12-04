@@ -1,5 +1,7 @@
 #include "LinkUtils.h"
 
+#include <QCoreApplication>
+
 #include <QDir>
 #include <QFileInfo>
 #include <QHash>
@@ -240,7 +242,7 @@ QList<ArchiveSet> findArchives(const QStringList &paths)
 QString formatBytes(qint64 bytes)
 {
     if (bytes < 0)
-        return QStringLiteral("Desconocido");
+        return QCoreApplication::translate("LinkUtils", "Desconocido");
     static const char *units[] = {"B", "KiB", "MiB", "GiB", "TiB"};
     double value = double(bytes);
     int unit = 0;

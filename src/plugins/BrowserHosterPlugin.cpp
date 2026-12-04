@@ -22,15 +22,10 @@ BrowserHosterPlugin::BrowserHosterPlugin(QObject *parent)
 QStringList BrowserHosterPlugin::knownHosts()
 {
     static const QStringList hosts = {
-        QStringLiteral("rapidgator.net"),  QStringLiteral("rg.to"),           QStringLiteral("1fichier.com"),
-        QStringLiteral("alterupload.com"), QStringLiteral("cjoint.net"),      QStringLiteral("desfichiers.com"),
-        QStringLiteral("dfichiers.com"),   QStringLiteral("megadl.fr"),       QStringLiteral("mesfichiers.org"),
-        QStringLiteral("piecejointe.net"), QStringLiteral("pjointe.com"),     QStringLiteral("tenvoi.com"),
-        QStringLiteral("dl4free.com"),     QStringLiteral("ddownload.com"),   QStringLiteral("ddl.to"),
+        QStringLiteral("rapidgator.net"),  QStringLiteral("rg.to"),           QStringLiteral("ddownload.com"),   QStringLiteral("ddl.to"),
         QStringLiteral("katfile.com"),     QStringLiteral("katfile.cloud"),   QStringLiteral("nitroflare.com"),
         QStringLiteral("nitro.download"),  QStringLiteral("turbobit.net"),    QStringLiteral("hitfile.net"),
-        QStringLiteral("uploadgig.com"),   QStringLiteral("mega.nz"),         QStringLiteral("mega.co.nz"),
-        QStringLiteral("filefactory.com"), QStringLiteral("uploady.io"),      QStringLiteral("fikper.com"),
+        QStringLiteral("uploadgig.com"),   QStringLiteral("filefactory.com"), QStringLiteral("uploady.io"),      QStringLiteral("fikper.com"),
         QStringLiteral("send.cm"),         QStringLiteral("krakenfiles.com"), QStringLiteral("workupload.com"),
         QStringLiteral("usersdrive.com"),  QStringLiteral("hexload.com"),     QStringLiteral("drop.download"),
         QStringLiteral("dropapk.to"),      QStringLiteral("uptobox.com"),     QStringLiteral("filestore.me"),

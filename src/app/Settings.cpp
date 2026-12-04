@@ -67,6 +67,7 @@ const QHash<QString, QVariant> &defaults()
 
         {QStringLiteral("ui/closeToTray"), false},
         {QStringLiteral("ui/notifications"), true},
+        {QStringLiteral("ui/language"), QStringLiteral("es")},
     };
     return d;
 }

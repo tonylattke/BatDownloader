@@ -198,9 +198,12 @@ void DownloadManager::schedule()
     const int maxPerHost = s->perHostLimitEnabled() ? qMax(1, s->maxPerHost()) : 1000;
     int active = int(m_active.size());
     QHash<QString, int> perHost;
+    QHash<QString, int> perPlugin;
     int userBusy = 0;
     for (auto it = m_active.cbegin(); it != m_active.cend(); ++it) {
         perHost[it->host]++;
+        if (it->plugin)
+            perPlugin[it->plugin->id()]++;
         if (it->plugin && it->plugin->needsUser() && !it->task)
             ++userBusy;
     }
@@ -227,6 +230,10 @@ void DownloadManager::schedule()
             // Los captchas, de uno en uno
             if (plugin->needsUser() && userBusy >= 1 && !forced)
                 continue;
+            // Hosters gratis que solo dejan N descargas a la vez (1fichier: una)
+            if (!forced && plugin->maxParallel() > 0 && perPlugin.value(plugin->id()) >= plugin->maxParallel())
+                continue;
+            perPlugin[plugin->id()]++;
             if (plugin->needsUser())
                 ++userBusy;
             ++active;
@@ -311,6 +318,8 @@ void DownloadManager::onResolved(const QString &id, int token, const ResolveResu
         job.fileName = link->done > 0 || r.fileName.isEmpty() ? link->name : r.fileName;
         job.maxChunks = r.maxChunks > 0 ? r.maxChunks : s->maxChunks();
         job.rejectHtml = r.rejectHtml;
+        job.postProcess = r.postProcess;
+        job.postProcessLabel = r.postProcessLabel;
         switch (s->fileExists()) {
         case 1: job.existsPolicy = FileExistsAction::Overwrite; break;
         case 2: job.existsPolicy = FileExistsAction::Skip; break;

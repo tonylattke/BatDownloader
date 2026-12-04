@@ -26,6 +26,7 @@ set(BATDOWNLOADER_SOURCES
     src/app/MainWindow.h                src/app/MainWindow.cpp
     src/app/Theme.h                     src/app/Theme.cpp
     src/app/SingleInstance.h            src/app/SingleInstance.cpp
+    src/app/Language.h                  src/app/Language.cpp
     src/app/Settings.h                  src/app/Settings.cpp
 
     src/core/LinkUtils.h                src/core/LinkUtils.cpp
@@ -46,6 +47,9 @@ set(BATDOWNLOADER_SOURCES
     src/plugins/DirectHttpPlugin.h      src/plugins/DirectHttpPlugin.cpp
     src/plugins/GofilePlugin.h          src/plugins/GofilePlugin.cpp
     src/plugins/PixeldrainPlugin.h      src/plugins/PixeldrainPlugin.cpp
+    src/plugins/MegaCrypto.h            src/plugins/MegaCrypto.cpp
+    src/plugins/MegaPlugin.h            src/plugins/MegaPlugin.cpp
+    src/plugins/OneFichierPlugin.h      src/plugins/OneFichierPlugin.cpp
     src/plugins/MediafirePlugin.h       src/plugins/MediafirePlugin.cpp
     src/plugins/BrowserHosterPlugin.h   src/plugins/BrowserHosterPlugin.cpp
     src/plugins/MediaPlugin.h           src/plugins/MediaPlugin.cpp
@@ -133,6 +137,7 @@ if(BATDOWNLOADER_TESTS)
             src/core/LinkUtils.cpp
             src/core/Crc32.cpp
             src/decrypter/DlcContainer.cpp
+            src/plugins/MegaCrypto.cpp
             src/third_party/Aes128.cpp)
         target_include_directories(batdownloader_tests PRIVATE src)
         target_compile_definitions(batdownloader_tests PRIVATE QT_NO_KEYWORDS)

@@ -2,8 +2,10 @@
 #include "core/Crc32.h"
 #include "core/LinkUtils.h"
 #include "decrypter/DlcContainer.h"
+#include "plugins/MegaCrypto.h"
 #include "third_party/Aes128.h"
 
+#include <QTemporaryDir>
 #include <QTest>
 
 class TestCore : public QObject
@@ -156,6 +158,69 @@ private Q_SLOTS:
         QCOMPARE(packages.size(), 1);
         QCOMPARE(packages[0].name, QStringLiteral("Paquete"));
         QCOMPARE(packages[0].urls(), QStringList({QStringLiteral("https://a.com/x"), QStringLiteral("https://b.com/y")}));
+    }
+
+    void aesEncryptAndCtr()
+    {
+        // FIPS-197 C.1 (cifrado) y NIST SP 800-38A F.5.1 (CTR), también a trozos desalineados
+        const QByteArray key = QByteArray::fromHex("000102030405060708090a0b0c0d0e0f");
+        QCOMPARE(Aes128::encryptBlock(key, QByteArray::fromHex("00112233445566778899aabbccddeeff")).toHex(),
+                 QByteArray("69c4e0d86a7b0430d8cdb78070b4c55a"));
+        const Aes128::Ctr ctr(QByteArray::fromHex("2b7e151628aed2a6abf7158809cf4f3c"),
+                              QByteArray::fromHex("f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff"));
+        QByteArray data = QByteArray::fromHex("6bc1bee22e409f96e93d7e117393172aae2d8a571e03ac9c9eb76fac45af8e51");
+        ctr.apply(data.data(), 7, 0);
+        ctr.apply(data.data() + 7, 20, 7);
+        ctr.apply(data.data() + 27, 5, 27);
+        QCOMPARE(data.toHex(), QByteArray("874d6191b620e3261bef6864990db6ce9806f66b7970fdff8617187bb9fffdff"));
+    }
+
+    void megaCrypto()
+    {
+        // Vectores generados con la biblioteca cryptography de Python
+        const QByteArray key32 = QByteArray::fromHex("101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f");
+        QCOMPARE(MegaCrypto::fromBase64Url(QStringLiteral("EBESExQVFhcYGRobHB0eHyAhIiMkJSYnKCkqKywtLi8")), key32);
+        bool ok = false;
+        QCOMPARE(MegaCrypto::decryptName(QStringLiteral("GY3qiFYCRo_88h08E6Vwx4eM_YHQ2ZqBXrg35QcCLCI"),
+                                         MegaCrypto::fileAesKey(key32), &ok),
+                 QStringLiteral("prueba.bin"));
+        QVERIFY(ok);
+        // Clave del nodo cifrada con la de la carpeta
+        const QByteArray folderKey = MegaCrypto::fromBase64Url(QStringLiteral("oKGio6SlpqeoqaqrrK2urw"));
+        QCOMPARE(MegaCrypto::decryptNodeKey(QStringLiteral("owner123:hN-YiER8rI156hI5cqIKc_TKCfhIPWFt8S1uKaaQh9g"), folderKey),
+                 key32);
+        // Archivo cifrado con AES-CTR
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        const QString in = dir.filePath(QStringLiteral("a.part")), out = dir.filePath(QStringLiteral("a.tmp"));
+        QFile f(in);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write(QByteArray::fromBase64(
+            "mJbDXtS5MNA3i7DdLsptQP+T8cTttXivzgrDUm94om0HmKOtTaDp6a742pIAtvPr39oU7qTxfASf7Vz8t+euwA6ZXbyW2MeZ5Yb0"
+            "OpC1XQd1XTYJ4HZGdmPDZn49Pif602Q6tBH88mS3e81hMghjuncGVfMQynLyvtZthAGcOIL+xWlL6mXEQXFL+uH+jVpAfbj9tTig"
+            "JjTnXHNtEJfA3C0MWqV96CLwq4GyWcrTDil1Oe2KH04i/abOcqxKMqIYqUXK6vtFbIBiEjleM80Ida8TFSMrApexSgrr3NiJH9mP"
+            "jLgpVbXkd4uiOEr3I4oC9hOcQy1pUu/+OjHk/mkfToWQaR0dMOQkliknYDQG6r+79Pdjx4lzN6cLUHaeU4eQ9Db2D59oDiHBj5ur"
+            "pU7juah2zMRE6/ruyMuWpXPg6R2Q6gKcb826u1gXGcyJUvppc5PV6du8TmitDcVGcO78Kp4XpPKIyGrTXYltCeThZe/S9FOgPQCV"
+            "PcJCqLwDG/DhBrIV/O66oAal7pfwE2fYDxSr2HqN3aw3QgJ+9+rq4Cev8F87rlNBAcrJ5J0sr/raXdmGuZCqWdZKBpq+FxEtkTG1"
+            "6+SgGvqVmF6vW4MazqOYmuqe9GvyMFllsUurFL9mvDTHf/WWTZ1LKhsadtyDwjC3IdymNsz3Juh/5oYAqM6QzkPbjyFjwU9LC6eG"
+            "hag4wVAC8QkB4SIS8I7RgT+IrAVa+vVLYdWrFQzbmWmp30hnIoVnN6XgtmmKu746CaYcc9JKd1s+skVmBlr3i+i+O+MTiFBG9EAC"
+            "XbP42+BVBbcT3KKFb4C44lnUg7/XFv3QLQHKZ95puqFZo1gRABisNuPfusBAhM6zehc4cKqx4m0dlUAQn5DxnZwr/vwCStATA/UQ"
+            "4SZ6N1EUvCClLghf4GUVw8EM93HJVhHP6P0Te/HoeTWjm53E2YulNgbqSTY70+KDCUTkwOuqk8GjilaKjMtkjVt8upi8YH0Wwl06"
+            "ICcpo3jwKoGSnKEEXur3+HXdSvUnVSe72/VLxfgK9iV4Dowrhm8pvYxNjtlX/Ft/bsjW1WcrRaax09cpw/qX8fT17wxqhy88KPTy"
+            "yDXOp/bICWIuZBrcZ68VZedBBx4OtXzvj0FHGNKKKkibjfF90IL4dc39WWpWIjkVc/eyq1H4eW+FA2gwinre6njSVlELpN+Jasi7"
+            "XwAY+aBdW6NdplM40eocQlT5/02y/+qaEG/fsVk0vWrp9dsCaJUfpnJV/gLub5o2aK3/GUoE8p9jQwkLWS5hoh8bWE/OdiC8I/M4"
+            "ad3JEBMlUuAypkPn/F/VypiDMGBIbzEvfA=="));
+        f.close();
+        std::atomic<qint64> done{0};
+        std::atomic<bool> cancel{false};
+        QCOMPARE(MegaCrypto::decryptFile(in, out, key32, &done, &cancel), QString());
+        QFile r(out);
+        QVERIFY(r.open(QIODevice::ReadOnly));
+        const QByteArray plain = r.readAll();
+        QCOMPARE(plain.size(), 1000);
+        for (int i = 0; i < plain.size(); ++i)
+            QCOMPARE(quint8(plain[i]), quint8((i * 7 + 3) % 256));
+        QCOMPARE(done.load(), qint64(1000));
     }
 
     void formatting()

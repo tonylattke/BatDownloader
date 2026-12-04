@@ -1,6 +1,8 @@
 // Parte de red de DlcContainer.h (aparte para que las pruebas no dependan de Qt Network)
 #include "DlcContainer.h"
 
+#include <QCoreApplication>
+
 #include "core/Net.h"
 
 #include <QUrl>
@@ -12,7 +14,7 @@ void decrypt(const QByteArray &container, QObject *context,
 {
     QByteArray encrypted, dlcKey;
     if (!split(container, &encrypted, &dlcKey)) {
-        done({}, QStringLiteral("El archivo no es un contenedor DLC válido"));
+        done({}, QCoreApplication::translate("Dlc", "El archivo no es un contenedor DLC válido"));
         return;
     }
     // La clave lleva + / =: hay que codificarla (pyLoad la manda sin codificar)
@@ -20,7 +22,7 @@ void decrypt(const QByteArray &container, QObject *context,
                        + QString::fromLatin1(QUrl::toPercentEncoding(QString::fromLatin1(dlcKey))));
     Net::get(url, context, [encrypted, done](const Net::Response &response) {
         if (!response.ok()) {
-            done({}, QStringLiteral("No se pudo contactar con el servicio DLC de JDownloader: %1")
+            done({}, QCoreApplication::translate("Dlc", "No se pudo contactar con el servicio DLC de JDownloader: %1")
                          .arg(response.errorString.isEmpty() ? QString::number(response.status) : response.errorString));
             return;
         }

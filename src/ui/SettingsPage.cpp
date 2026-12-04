@@ -1,5 +1,6 @@
 #include "SettingsPage.h"
 
+#include "app/Language.h"
 #include "app/Settings.h"
 #include "extract/ToolManager.h"
 
@@ -337,6 +338,27 @@ void SettingsPage::buildTools()
 void SettingsPage::buildInterface()
 {
     QFormLayout *f = addSection(tr("Interfaz"), style()->standardIcon(QStyle::SP_TitleBarNormalButton), {});
+    auto *language = new QComboBox;
+    const QString current = Language::current();
+    for (const Language::Info &info : Language::available()) {
+        language->addItem(info.name, info.code);
+        if (info.code == current)
+            language->setCurrentIndex(language->count() - 1);
+    }
+    connect(language, &QComboBox::currentIndexChanged, this, [this, language](int) {
+        const QString code = language->currentData().toString();
+        if (code == Settings::instance()->value(QStringLiteral("ui/language")).toString())
+            return;
+        Settings::instance()->setValue(QStringLiteral("ui/language"), code);
+        // En los dos idiomas: quien lo cambia puede no entender el actual
+        const auto answer = QMessageBox::question(
+            this, tr("Idioma") + QStringLiteral(" / Language"),
+            tr("El nuevo idioma se aplicará al reiniciar BatDownloader. ¿Reiniciar ahora?")
+                + QStringLiteral("\n\nThe new language will be applied when BatDownloader restarts. Restart now?"));
+        if (answer == QMessageBox::Yes)
+            Q_EMIT restartRequested();
+    });
+    f->addRow(tr("Idioma") + QStringLiteral(" / Language"), language);
     f->addRow(tr("Al cerrar la ventana, seguir en el área de notificación"), check(QStringLiteral("ui/closeToTray"), QString()));
     f->addRow(tr("Mostrar avisos emergentes (enlace copiado, descarga completada, captcha pendiente...)"), check(QStringLiteral("ui/notifications"), QString()));
 }

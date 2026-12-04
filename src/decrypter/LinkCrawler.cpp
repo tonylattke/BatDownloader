@@ -202,7 +202,8 @@ void LinkCrawler::runChecks()
         request.name = link->extra.value(QStringLiteral("nameFromCrawler")).toBool() ? link->name : QString();
         request.extra = link->extra;
         const QString id = link->id;
-        plugin->check(request, [this, id](const CheckResult &r) {
+        const bool directPlugin = plugin->id() == QStringLiteral("direct");
+        plugin->check(request, [this, id, directPlugin](const CheckResult &r) {
             --m_checking;
             if (DownloadLink *l = m_grabber->link(id)) {
                 l->availability = r.availability == Availability::Checking ? Availability::Unknown : r.availability;
@@ -210,8 +211,10 @@ void LinkCrawler::runChecks()
                     l->name = LinkUtils::sanitizeFileName(r.name);
                 if (r.size >= 0)
                     l->size = r.size;
-                // Una "descarga directa" que resulta ser una página: al navegador integrado
-                if (r.availability == Availability::NeedsBrowser && l->pluginId.isEmpty())
+                // Una "descarga directa" que resulta ser una página: al navegador integrado.
+                // Solo esa: los hosters con plugin propio (MediaFire, Mega, 1fichier...) se
+                // descargan siempre con su plugin, aunque la comprobación no fuera concluyente.
+                if (directPlugin && r.availability == Availability::NeedsBrowser && l->pluginId.isEmpty())
                     l->pluginId = QStringLiteral("browser");
                 m_grabber->linkChanged(l);
             }

@@ -1,5 +1,7 @@
 #include "HttpDownloadTask.h"
 
+#include <QThread>
+
 #include "LinkUtils.h"
 #include "Net.h"
 #include "SpeedLimiter.h"
@@ -94,6 +96,9 @@ void HttpDownloadTask::stop()
     if (m_ended)
         return;
     m_stopped = true;
+    if (m_postCancel)
+        m_postCancel->store(true);
+    m_postTimer.stop();
     m_tick.stop();
     abortAll();
     if (m_file.isOpen()) {
@@ -415,7 +420,7 @@ void HttpDownloadTask::onChunkComplete()
 
 void HttpDownloadTask::finishIfDone()
 {
-    if (m_ended || m_stopped)
+    if (m_ended || m_stopped || m_postProcessing)
         return;
     for (const Chunk &c : std::as_const(m_chunks))
         if (!c.done)
@@ -425,6 +430,63 @@ void HttpDownloadTask::finishIfDone()
     if (m_total >= 0 && m_file.size() != m_total)
         m_file.resize(m_total);
     m_file.close();
+    if (m_job.postProcess) {
+        runPostProcess();
+        return;
+    }
+    completeFile();
+}
+
+void HttpDownloadTask::runPostProcess()
+{
+    // El .bdpart se conserva hasta el final: si se detiene ahora, al reanudar
+    // todo está descargado y el post-proceso se repite desde el .part intacto
+    saveState();
+    m_postProcessing = true;
+    m_postDone = std::make_shared<std::atomic<qint64>>(0);
+    m_postCancel = std::make_shared<std::atomic<bool>>(false);
+    const QString input = m_partPath;
+    const QString output = m_partPath + QStringLiteral(".tmp");
+    const PostProcessFn fn = m_job.postProcess;
+    auto done = m_postDone;
+    auto cancel = m_postCancel;
+    auto result = std::make_shared<QString>();
+    QThread *thread = QThread::create([fn, input, output, done, cancel, result] {
+        *result = fn(input, output, done.get(), cancel.get());
+        if (!result->isEmpty())
+            QFile::remove(output);
+    });
+    const QString label = m_job.postProcessLabel.isEmpty() ? tr("Procesando...") : m_job.postProcessLabel;
+    const qint64 total = m_total;
+    m_postTimer.setInterval(500);
+    connect(&m_postTimer, &QTimer::timeout, this, [this, label, total] {
+        const qint64 d = m_postDone ? m_postDone->load() : 0;
+        Q_EMIT statusText(total > 0 ? QStringLiteral("%1 %2%").arg(label).arg(int(d * 100 / total)) : label);
+    }, Qt::UniqueConnection);
+    m_postTimer.start();
+    Q_EMIT statusText(label);
+    connect(thread, &QThread::finished, thread, &QObject::deleteLater);
+    connect(thread, &QThread::finished, this, [this, input, output, result, cancel] {
+        m_postTimer.stop();
+        m_postProcessing = false;
+        if (cancel->load() || m_stopped)
+            return; // detenida: se repetirá al reanudar
+        if (!result->isEmpty()) {
+            fail(*result, false);
+            return;
+        }
+        QFile::remove(input);
+        if (!QFile::rename(output, input)) {
+            fail(tr("No se pudo renombrar %1").arg(QDir::toNativeSeparators(output)), false);
+            return;
+        }
+        completeFile();
+    });
+    thread->start(QThread::LowPriority);
+}
+
+void HttpDownloadTask::completeFile()
+{
     QFile::remove(m_statePath);
     if (QFile::exists(m_finalPath))
         QFile::remove(m_finalPath);

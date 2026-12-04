@@ -123,6 +123,74 @@ void decryptRaw(const uint8_t *roundKeys, uint8_t *state)
     addRoundKey(state, roundKeys);
 }
 
+// --- Cifrado con tablas T (una búsqueda por byte y ronda) ---
+struct EncTables {
+    uint32_t te[4][256];
+    EncTables()
+    {
+        for (int i = 0; i < 256; ++i) {
+            const uint8_t s = sbox[i];
+            const uint8_t s2 = xtime(s);
+            const uint8_t s3 = uint8_t(s2 ^ s);
+            const uint32_t w = (uint32_t(s2) << 24) | (uint32_t(s) << 16) | (uint32_t(s) << 8) | s3;
+            te[0][i] = w;
+            te[1][i] = (w >> 8) | (w << 24);
+            te[2][i] = (w >> 16) | (w << 16);
+            te[3][i] = (w >> 24) | (w << 8);
+        }
+    }
+};
+
+const EncTables &encTables()
+{
+    static const EncTables tables; // inicialización segura entre hilos (C++11)
+    return tables;
+}
+
+uint32_t load32(const uint8_t *p)
+{
+    return (uint32_t(p[0]) << 24) | (uint32_t(p[1]) << 16) | (uint32_t(p[2]) << 8) | p[3];
+}
+
+void store32(uint8_t *p, uint32_t v)
+{
+    p[0] = uint8_t(v >> 24);
+    p[1] = uint8_t(v >> 16);
+    p[2] = uint8_t(v >> 8);
+    p[3] = uint8_t(v);
+}
+
+void expandKeyWords(const uint8_t *key, uint32_t *rk)
+{
+    uint8_t bytes[176];
+    expandKey(key, bytes);
+    for (int i = 0; i < 44; ++i)
+        rk[i] = load32(bytes + i * 4);
+}
+
+void encryptRaw(const uint32_t *rk, const uint8_t *in, uint8_t *out)
+{
+    const EncTables &T = encTables();
+    uint32_t s0 = load32(in) ^ rk[0], s1 = load32(in + 4) ^ rk[1], s2 = load32(in + 8) ^ rk[2], s3 = load32(in + 12) ^ rk[3];
+    for (int r = 1; r < 10; ++r) {
+        const uint32_t *k = rk + r * 4;
+        const uint32_t t0 = T.te[0][s0 >> 24] ^ T.te[1][(s1 >> 16) & 0xff] ^ T.te[2][(s2 >> 8) & 0xff] ^ T.te[3][s3 & 0xff] ^ k[0];
+        const uint32_t t1 = T.te[0][s1 >> 24] ^ T.te[1][(s2 >> 16) & 0xff] ^ T.te[2][(s3 >> 8) & 0xff] ^ T.te[3][s0 & 0xff] ^ k[1];
+        const uint32_t t2 = T.te[0][s2 >> 24] ^ T.te[1][(s3 >> 16) & 0xff] ^ T.te[2][(s0 >> 8) & 0xff] ^ T.te[3][s1 & 0xff] ^ k[2];
+        const uint32_t t3 = T.te[0][s3 >> 24] ^ T.te[1][(s0 >> 16) & 0xff] ^ T.te[2][(s1 >> 8) & 0xff] ^ T.te[3][s2 & 0xff] ^ k[3];
+        s0 = t0; s1 = t1; s2 = t2; s3 = t3;
+    }
+    const uint32_t *k = rk + 40;
+    auto last = [](uint32_t a, uint32_t b, uint32_t c, uint32_t d) {
+        return (uint32_t(sbox[a >> 24]) << 24) | (uint32_t(sbox[(b >> 16) & 0xff]) << 16)
+               | (uint32_t(sbox[(c >> 8) & 0xff]) << 8) | uint32_t(sbox[d & 0xff]);
+    };
+    store32(out, last(s0, s1, s2, s3) ^ k[0]);
+    store32(out + 4, last(s1, s2, s3, s0) ^ k[1]);
+    store32(out + 8, last(s2, s3, s0, s1) ^ k[2]);
+    store32(out + 12, last(s3, s0, s1, s2) ^ k[3]);
+}
+
 } // namespace
 
 namespace Aes128 {
@@ -160,6 +228,60 @@ QByteArray decryptCbc(const QByteArray &key, const QByteArray &iv, const QByteAr
         std::memcpy(prev, block, 16);
     }
     return out;
+}
+
+QByteArray encryptBlock(const QByteArray &key, const QByteArray &block)
+{
+    if (key.size() != 16 || block.size() != 16)
+        return {};
+    uint32_t rk[44];
+    expandKeyWords(reinterpret_cast<const uint8_t *>(key.constData()), rk);
+    QByteArray out(16, Qt::Uninitialized);
+    encryptRaw(rk, reinterpret_cast<const uint8_t *>(block.constData()), reinterpret_cast<uint8_t *>(out.data()));
+    return out;
+}
+
+Ctr::Ctr(const QByteArray &key, const QByteArray &iv)
+{
+    std::memset(m_roundKeys, 0, sizeof(m_roundKeys));
+    std::memset(m_iv, 0, sizeof(m_iv));
+    if (key.size() != 16 || iv.size() != 16)
+        return;
+    expandKeyWords(reinterpret_cast<const uint8_t *>(key.constData()), m_roundKeys);
+    std::memcpy(m_iv, iv.constData(), 16);
+    m_valid = true;
+}
+
+void Ctr::apply(char *data, qint64 size, qint64 offset) const
+{
+    if (!m_valid || size <= 0 || offset < 0)
+        return;
+    // Contador inicial = iv + offset/16 (suma de 128 bits)
+    uint64_t hi = (uint64_t(load32(m_iv)) << 32) | load32(m_iv + 4);
+    uint64_t lo = (uint64_t(load32(m_iv + 8)) << 32) | load32(m_iv + 12);
+    const uint64_t add = uint64_t(offset / 16);
+    const uint64_t before = lo;
+    lo += add;
+    if (lo < before)
+        ++hi;
+    int skip = int(offset % 16);
+    uint8_t counter[16];
+    uint8_t stream[16];
+    qint64 pos = 0;
+    while (pos < size) {
+        store32(counter, uint32_t(hi >> 32));
+        store32(counter + 4, uint32_t(hi));
+        store32(counter + 8, uint32_t(lo >> 32));
+        store32(counter + 12, uint32_t(lo));
+        encryptRaw(m_roundKeys, counter, stream);
+        const int n = int(qMin<qint64>(16 - skip, size - pos));
+        for (int i = 0; i < n; ++i)
+            data[pos + i] = char(uint8_t(data[pos + i]) ^ stream[skip + i]);
+        pos += n;
+        skip = 0;
+        if (++lo == 0)
+            ++hi;
+    }
 }
 
 } // namespace Aes128

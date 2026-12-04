@@ -110,4 +110,5 @@ private:
     QAction *m_shutdownAction = nullptr;
     QSystemTrayIcon *m_tray = nullptr;
     bool m_quitting = false;
+    bool m_restarting = false; // cambio de idioma: al cerrar se abre de nuevo
 };
