@@ -26,6 +26,7 @@ class QTimer;
 class QueueStore;
 class SettingsPage;
 class SocialTab;
+class TaskbarProgress;
 struct CnlPackage;
 
 class MainWindow : public QMainWindow
@@ -92,6 +93,7 @@ private:
     QLabel *m_grabberStatus = nullptr;
     QLabel *m_statusMessage = nullptr;
     QLabel *m_statusSpeed = nullptr;
+    TaskbarProgress *m_taskbarProgress = nullptr;
     QLabel *m_statusCnl = nullptr;
     QPushButton *m_countdownCancel = nullptr;
     QTimer *m_countdownTimer = nullptr;

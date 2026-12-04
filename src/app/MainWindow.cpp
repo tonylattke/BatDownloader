@@ -27,6 +27,7 @@
 #include "ui/InfoPanel.h"
 #include "ui/PackageView.h"
 #include "ui/SettingsPage.h"
+#include "ui/TaskbarProgress.h"
 
 #include <QAction>
 #include <QApplication>
@@ -95,6 +96,7 @@ MainWindow::MainWindow(QWidget *parent)
     if (!geometry.isEmpty())
         restoreGeometry(geometry);
 
+    m_taskbarProgress = new TaskbarProgress(this);
     auto *statusTimer = new QTimer(this);
     statusTimer->setInterval(1000);
     connect(statusTimer, &QTimer::timeout, this, &MainWindow::updateStatus);
@@ -948,8 +950,53 @@ void MainWindow::updateStatus()
     double speed = 0;
     for (const FilePackage *p : m_downloads->packages())
         speed += p->totalSpeed();
-    const QString text = speed > 0 ? LinkUtils::formatSpeed(speed) : QString();
-    m_statusSpeed->setText(text);
+    m_statusSpeed->setText(speed > 0 ? LinkUtils::formatSpeed(speed) : QString());
+
+    // Progreso total de la lista de Descargas: bytes descargados / tamaño de todos los
+    // enlaces activados (los terminados cuentan completos; los caídos no cuentan)
+    qint64 total = 0, loaded = 0;
+    int active = 0, waitingUser = 0;
+    for (const FilePackage *p : m_downloads->packages()) {
+        for (const DownloadLink *l : p->links) {
+            if (!l->enabled || l->state == LinkState::Offline)
+                continue;
+            switch (l->state) {
+            case LinkState::Queued:
+            case LinkState::Resolving:
+            case LinkState::Waiting:
+            case LinkState::Downloading: ++active; break;
+            case LinkState::WaitingUser: ++active; ++waitingUser; break;
+            default: break;
+            }
+            const bool complete = l->state == LinkState::Finished || l->state == LinkState::Skipped
+                                  || l->state == LinkState::Extracting || l->state == LinkState::Extracted
+                                  || l->state == LinkState::ExtractFailed;
+            if (l->size > 0) {
+                total += l->size;
+                loaded += complete ? l->size : qBound<qint64>(0, l->done, l->size);
+            }
+        }
+    }
+    const bool downloading = m_manager->isRunning() && active > 0;
+    int percent = -1;
+    if (!downloading) {
+        m_taskbarProgress->update(TaskbarProgress::Hidden);
+    } else if (total <= 0) {
+        m_taskbarProgress->update(TaskbarProgress::Indeterminate);
+    } else {
+        // Escala fija para que Windows reciba valores pequeños aunque haya terabytes
+        const quint64 value = quint64(double(loaded) / double(total) * 10000.0);
+        // Amarillo si alguna descarga espera al usuario (captcha en el navegador)
+        m_taskbarProgress->update(waitingUser > 0 ? TaskbarProgress::Paused : TaskbarProgress::Normal, value, 10000);
+        percent = int(value / 100);
+    }
+
+    QStringList parts;
+    if (percent >= 0)
+        parts << QStringLiteral("%1%").arg(percent);
+    if (speed > 0)
+        parts << LinkUtils::formatSpeed(speed);
+    const QString text = parts.join(QStringLiteral(" · "));
     setWindowTitle(text.isEmpty() ? QStringLiteral("BatDownloader") : QStringLiteral("BatDownloader — %1").arg(text));
     if (m_tray)
         m_tray->setToolTip(text.isEmpty() ? QStringLiteral("BatDownloader") : QStringLiteral("BatDownloader — %1").arg(text));

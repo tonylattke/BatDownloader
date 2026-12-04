@@ -70,6 +70,7 @@ set(BATDOWNLOADER_SOURCES
     src/ui/ProgressDelegate.h           src/ui/ProgressDelegate.cpp
     src/ui/AddLinksDialog.h             src/ui/AddLinksDialog.cpp
     src/ui/InfoPanel.h                  src/ui/InfoPanel.cpp
+    src/ui/TaskbarProgress.h            src/ui/TaskbarProgress.cpp
     src/ui/SettingsPage.h               src/ui/SettingsPage.cpp
     src/ui/FaviconCache.h               src/ui/FaviconCache.cpp
 
@@ -96,6 +97,11 @@ target_compile_definitions(BatDownloader PRIVATE
 
 target_link_libraries(BatDownloader PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::WebEngineCore Qt6::WebEngineWidgets)
+
+if(WIN32)
+    # ITaskbarList3 (progreso en la barra de tareas)
+    target_link_libraries(BatDownloader PRIVATE ole32)
+endif()
 
 if(MSVC)
     target_compile_options(BatDownloader PRIVATE /W4 /utf-8 /permissive-)
