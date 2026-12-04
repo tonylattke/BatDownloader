@@ -43,6 +43,7 @@ public:
 Q_SIGNALS:
     void runningChanged(bool running);
     void packageFinished(FilePackage *package);
+    void linkFinished(const QString &name, const QString &path, qint64 size);
     void allFinished();
     void notify(const QString &title, const QString &message);
     void userNeeded(const QString &message);

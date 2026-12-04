@@ -1,6 +1,7 @@
 #pragma once
 
 #include <QObject>
+#include <QSet>
 #include <QStringList>
 
 // Vigila el portapapeles: cada texto copiado con enlaces nuevos se envía al
@@ -16,10 +17,12 @@ public:
     void ignoreNext(const QString &text) { m_last = text; }
 
 Q_SIGNALS:
-    void linksFound(const QString &text);
+    // text = lo copiado; urls = solo los enlaces que no se habían capturado ya
+    void linksFound(const QString &text, const QStringList &urls);
 
 private:
     void onChanged();
     bool m_enabled = false;
     QString m_last;
+    QSet<QString> m_seen; // enlaces ya capturados en esta sesión
 };

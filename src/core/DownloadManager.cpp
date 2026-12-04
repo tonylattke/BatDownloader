@@ -396,6 +396,8 @@ void DownloadManager::onTaskFinished(const QString &id, const QString &path, boo
     link->retries = 0;
     link->extra.remove(QStringLiteral("waitReason"));
     setState(link, skipped ? LinkState::Skipped : LinkState::Finished, linkStateName(skipped ? LinkState::Skipped : LinkState::Finished));
+    if (!skipped)
+        Q_EMIT linkFinished(link->name, path, link->size);
     FilePackage *package = link->package;
     if (!skipped && Settings::instance()->removeFinished() == 1 && !LinkUtils::isArchiveFile(link->name)
         && !link->name.endsWith(QStringLiteral(".sfv"), Qt::CaseInsensitive)) {

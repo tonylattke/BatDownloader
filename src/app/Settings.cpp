@@ -29,7 +29,7 @@ const QHash<QString, QVariant> &defaults()
         {QStringLiteral("general/groupSingles"), true},
         {QStringLiteral("general/checkCrc"), true},
         {QStringLiteral("general/restartOnCrcFail"), false},
-        {QStringLiteral("general/clipboardMonitor"), false},
+        {QStringLiteral("general/clipboardMonitor"), true},
         {QStringLiteral("general/wasRunning"), false},
 
         {QStringLiteral("extract/enabled"), true},

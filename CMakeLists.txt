@@ -71,6 +71,7 @@ set(BATDOWNLOADER_SOURCES
     src/ui/AddLinksDialog.h             src/ui/AddLinksDialog.cpp
     src/ui/InfoPanel.h                  src/ui/InfoPanel.cpp
     src/ui/TaskbarProgress.h            src/ui/TaskbarProgress.cpp
+    src/ui/Toast.h                      src/ui/Toast.cpp
     src/ui/SettingsPage.h               src/ui/SettingsPage.cpp
     src/ui/FaviconCache.h               src/ui/FaviconCache.cpp
 

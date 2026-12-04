@@ -1,5 +1,7 @@
 #pragma once
 
+#include <functional>
+
 #include "decrypter/LinkCrawler.h"
 
 #include <QMainWindow>
@@ -69,6 +71,9 @@ private:
     void openDlc(const QByteArray &data, const QString &sourceName, const QStringList &extraPasswords = {});
     void onAllFinished();
     void notify(const QString &title, const QString &message);
+    // Aviso emergente; sin acción, al pulsarlo se muestra la ventana
+    void popup(int kind, const QString &title, const QString &message, std::function<void()> onClick = {});
+    void bringToFront(QWidget *tab = nullptr);
     void updateStatus();
     void cancelCountdown();
     PackageView *currentView() const;

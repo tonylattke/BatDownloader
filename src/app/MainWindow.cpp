@@ -28,6 +28,7 @@
 #include "ui/PackageView.h"
 #include "ui/SettingsPage.h"
 #include "ui/TaskbarProgress.h"
+#include "ui/Toast.h"
 
 #include <QAction>
 #include <QApplication>
@@ -433,8 +434,28 @@ void MainWindow::connectSignals()
         m_stopAction->setEnabled(running);
     });
     connect(m_manager, &DownloadManager::packageFinished, this, [this](FilePackage *package) {
-        notify(tr("Paquete terminado"), package->name);
+        // Un solo archivo ya tiene su aviso de descarga completada
+        if (package->links.size() > 1) {
+            const QString folder = package->folder;
+            popup(Toast::Done, tr("Paquete completado"), package->name,
+                  [folder] { QDesktopServices::openUrl(QUrl::fromLocalFile(folder)); });
+        }
         m_extractor->processPackage(package);
+    });
+    connect(m_manager, &DownloadManager::linkFinished, this, [this](const QString &name, const QString &path, qint64 size) {
+        const QString message = size > 0 ? QStringLiteral("%1\n%2").arg(name, LinkUtils::formatBytes(size)) : name;
+        m_statusMessage->setText(tr("Descarga completada: %1").arg(name));
+        // Al pulsar el aviso se abre la carpeta con el archivo seleccionado
+        popup(Toast::Done, tr("Descarga completada"), message, [path] {
+            if (path.isEmpty())
+                return;
+#ifdef Q_OS_WIN
+            QProcess::startDetached(QStringLiteral("explorer.exe"),
+                                    {QStringLiteral("/select,"), QDir::toNativeSeparators(path)});
+#else
+            QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(path).absolutePath()));
+#endif
+        });
     });
     connect(m_manager, &DownloadManager::allFinished, this, &MainWindow::onAllFinished);
     connect(m_manager, &DownloadManager::notify, this, &MainWindow::notify);
@@ -482,9 +503,17 @@ void MainWindow::connectSignals()
     });
     connect(m_cnl, &ClickNLoadServer::error, this, [this](const QString &message) { notify(tr("Click'n'Load"), message); });
 
-    connect(m_clipboard, &ClipboardMonitor::linksFound, this, [this](const QString &text) {
-        m_crawler->addText(text);
-        notify(tr("Enlaces capturados del portapapeles"), LinkUtils::extractUrls(text).value(0));
+    connect(m_clipboard, &ClipboardMonitor::linksFound, this, [this](const QString &text, const QStringList &urls) {
+        // Si todo lo copiado es nuevo se pasa el texto entero (puede traer contraseñas)
+        const bool allNew = urls.size() == LinkUtils::extractUrls(text).size();
+        m_crawler->addText(allNew ? text : urls.join(QLatin1Char('\n')));
+        QString message = urls.first();
+        if (urls.size() > 1)
+            message += QLatin1Char('\n') + tr("y %n más", nullptr, int(urls.size() - 1));
+        message += QLatin1Char('\n') + tr("Añadido al Capturador de enlaces");
+        m_statusMessage->setText(tr("Portapapeles: %n enlace(s) nuevos", nullptr, int(urls.size())));
+        popup(Toast::Link, urls.size() == 1 ? tr("Nuevo enlace detectado") : tr("%n enlaces nuevos detectados", nullptr, int(urls.size())),
+              message, [this] { bringToFront(m_grabberView->parentWidget()); });
     });
 
     connect(Settings::instance(), &Settings::changed, this, &MainWindow::applySettings);
@@ -907,7 +936,9 @@ void MainWindow::onClickNLoad(const CnlPackage &package)
 
 void MainWindow::onAllFinished()
 {
-    notify(tr("Descargas terminadas"), tr("No quedan descargas pendientes"));
+    m_statusMessage->setText(tr("Todas las descargas han terminado"));
+    popup(Toast::Done, tr("Descargas terminadas"), tr("No quedan descargas pendientes"),
+          [this] { bringToFront(m_downloadsView->parentWidget()); });
     if (!m_shutdownAction->isChecked())
         return;
     // Se espera a que termine la extracción
@@ -941,8 +972,29 @@ void MainWindow::onAllFinished()
 void MainWindow::notify(const QString &title, const QString &message)
 {
     m_statusMessage->setText(QStringLiteral("%1: %2").arg(title, message.section(QLatin1Char('\n'), 0, 0)));
-    if (m_tray && Settings::instance()->notifications())
-        m_tray->showMessage(title, message, QSystemTrayIcon::Information, 6000);
+    const bool problem = title.contains(tr("ayuda")) || message.contains(tr("No se pudo")) || message.contains(tr("error"), Qt::CaseInsensitive);
+    popup(problem ? Toast::Warning : Toast::Info, title, message);
+}
+
+void MainWindow::popup(int kind, const QString &title, const QString &message, std::function<void()> onClick)
+{
+    if (!Settings::instance()->notifications())
+        return;
+    if (!onClick)
+        onClick = [this] { bringToFront(); };
+    Toast::instance()->show(Toast::Kind(kind), title, message, std::move(onClick));
+}
+
+void MainWindow::bringToFront(QWidget *tab)
+{
+    if (tab)
+        m_tabs->setCurrentWidget(tab);
+    if (isMinimized())
+        showNormal();
+    else
+        show();
+    raise();
+    activateWindow();
 }
 
 void MainWindow::updateStatus()

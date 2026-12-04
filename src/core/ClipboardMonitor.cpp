@@ -27,6 +27,14 @@ void ClipboardMonitor::onChanged()
     if (text.isEmpty() || text == m_last)
         return;
     m_last = text;
-    if (!LinkUtils::extractUrls(text).isEmpty())
-        Q_EMIT linksFound(text);
+    // Copiar otra vez el mismo enlace no lo vuelve a añadir
+    QStringList fresh;
+    for (const QString &url : LinkUtils::extractUrls(text)) {
+        if (m_seen.contains(url))
+            continue;
+        m_seen.insert(url);
+        fresh << url;
+    }
+    if (!fresh.isEmpty())
+        Q_EMIT linksFound(text, fresh);
 }

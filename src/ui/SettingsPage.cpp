@@ -338,5 +338,5 @@ void SettingsPage::buildInterface()
 {
     QFormLayout *f = addSection(tr("Interfaz"), style()->standardIcon(QStyle::SP_TitleBarNormalButton), {});
     f->addRow(tr("Al cerrar la ventana, seguir en el área de notificación"), check(QStringLiteral("ui/closeToTray"), QString()));
-    f->addRow(tr("Mostrar notificaciones (descarga terminada, captcha pendiente...)"), check(QStringLiteral("ui/notifications"), QString()));
+    f->addRow(tr("Mostrar avisos emergentes (enlace copiado, descarga completada, captcha pendiente...)"), check(QStringLiteral("ui/notifications"), QString()));
 }
