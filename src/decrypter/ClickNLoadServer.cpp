@@ -202,8 +202,13 @@ void ClickNLoadServer::handle(QTcpSocket *socket, const QByteArray &method, cons
         return;
     }
     if (p == QStringLiteral("/flash/addcrypted")) {
-        reply(socket, 200, "failed\r\n");
-        Q_EMIT error(tr("Click'n'Load: los contenedores DLC no están soportados; usa el botón Click'n'Load 2"));
+        const QString crypted = form.value(QStringLiteral("crypted"));
+        if (crypted.trimmed().isEmpty()) {
+            reply(socket, 200, "failed\r\n");
+            return;
+        }
+        reply(socket, 200, "success\r\n");
+        Q_EMIT dlcReceived(crypted.toLatin1(), package);
         return;
     }
     reply(socket, 404, "not found\r\n");

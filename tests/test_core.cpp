@@ -1,6 +1,7 @@
-// Pruebas de las partes puras: AES (Click'n'Load), CRC32/SFV y utilidades de enlaces.
+// Pruebas de las partes puras: AES (Click'n'Load), contenedores DLC, CRC32/SFV y utilidades de enlaces.
 #include "core/Crc32.h"
 #include "core/LinkUtils.h"
+#include "decrypter/DlcContainer.h"
 #include "third_party/Aes128.h"
 
 #include <QTest>
@@ -101,6 +102,60 @@ private Q_SLOTS:
         QCOMPARE(sets[2].first, QStringLiteral("D:/dl/old.rar"));
         QCOMPARE(sets[2].volumes.size(), 2);
         QCOMPARE(sets[3].first, QStringLiteral("D:/dl/Split.7z.001"));
+    }
+
+    void dlcContainer()
+    {
+        // Contenedor generado con una clave conocida (00112233...ff); la respuesta del
+        // servicio es esa clave cifrada con la clave fija del servicio (AES-128-CBC)
+        const QByteArray container =
+            "yR6C5rNCsxR/pLB3pnoOyBamitz3zJRU/4bMpIvfIssDp/68XZwNLe8uQeO2v84xJvxSznTCoKcc/sZUb3Qvla4LWO1px0k4ACKh"
+            "wk60c/erNmPM6G4IqB/outGCJtG9fhAUaXvjWq2KNeymQGS5T2bdGSv1plXUZ2L4t4laVQmuZ2fS05l4KGWTZmCqF46SUISeqpbr"
+            "NGlUQ+/x4NtO1Jvp/LUD437LLo+mmEEmwC8riHqd8WEbjkdONQUr3AuziuieubRZ09pQyWKCJbK7KPkZTKAy+z2OWyrLZtVLyfWx"
+            "C6DqpGu3NUzEOZS+DzXVrusuFNipjQMBisxJpryrcQ0+ao1/TtQmoY/iUW/eF76fXOHw1Uchmd2YWvo2x8OEG7QR3JWUL9p1B/P0"
+            "V5iPnXXneqvLorYDg+teJZoRG0ntD4odeEGjnXDD+a4r0q1rELTOCcI41fWLTMb1LcHx911xDvkBWgcx8lxRa/oCgxJS6reoUui4"
+            "BA6g6+LE8UobRWGr31/Mzvtdl1D7wmS0trcnNj7n7hDXlmbn1uESXXWgw+Y0nMpzLPKEB4n9PJxI5Zd+s8h0uB40cs1p24kNWaTf"
+            "Lb+xN7UlnJyF1U4tPhhpPj9CAESRICJS7oQkegJZcs/qOCcwE5+8/+ksGdfw7dMscnTlXj2xOPZbiUm6f8duz3+j97+StKZVjFrF"
+            "4gHQ12u71WJVRZWyJd/Xeqpj01haaEX0ePVTs+SLU9B/kiOMPLDPMXQpFT6afTF0p2CmHa2lxtdJWZ6Dl/zCrRpDGben3Z1BHP8h"
+            "IlCKZmcjr8w9hsuXfjvn29ghgYNYhMuNJGSqrOV1bJFrIG5607StdBRp60+lWm6vUbQC9UrOKsg=AAAAAAAAAAAAAAAAAAAAAAAA"
+            "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==";
+        QVERIFY(Dlc::looksLikeDlc(container));
+        QVERIFY(!Dlc::looksLikeDlc("https://example.com/a\nhttps://example.com/b"));
+        QByteArray encrypted, key;
+        QVERIFY(Dlc::split(container + "\r\n", &encrypted, &key));
+        QCOMPARE(key.size(), 88);
+        QCOMPARE(encrypted.size() % 16, 0);
+
+        QString error;
+        QVERIFY(Dlc::decryptWithServiceReply(encrypted, "<rc></rc>", &error).isEmpty());
+        QVERIFY(!error.isEmpty());
+
+        error.clear();
+        const QByteArray xml = Dlc::decryptWithServiceReply(encrypted, "<rc>P2Ag05MCdsubEgYy456Buw==</rc>", &error);
+        QVERIFY2(!xml.isEmpty(), qPrintable(error));
+        const QList<Dlc::Package> packages = Dlc::parseXml(xml, &error);
+        QCOMPARE(packages.size(), 1);
+        const Dlc::Package &p = packages.first();
+        QCOMPARE(p.name, QStringLiteral("Mi paquete"));
+        QCOMPARE(p.comment, QStringLiteral("hola"));
+        QCOMPARE(p.passwords, QStringList({QStringLiteral("clave1"), QStringLiteral("clave2")}));
+        QCOMPARE(p.files.size(), 2);
+        QCOMPARE(p.files[0].url, QStringLiteral("https://rapidgator.net/file/abc/archivo.part1.rar.html"));
+        QCOMPARE(p.files[0].name, QStringLiteral("archivo.part1.rar"));
+        QCOMPARE(p.files[0].size, qint64(1048576));
+        QCOMPARE(p.urls().last(), QStringLiteral("https://ddownload.com/xyz123"));
+    }
+
+    void dlcPlainXml()
+    {
+        // Algunos generadores dejan las URL sin codificar
+        const QByteArray xml = "<dlc><content><package name=\"UGFxdWV0ZQ==\"><file><url>https://a.com/x</url></file>"
+                               "<file><url>aHR0cHM6Ly9iLmNvbS95</url></file></package></content></dlc>";
+        QString error;
+        const QList<Dlc::Package> packages = Dlc::parseXml(xml, &error);
+        QCOMPARE(packages.size(), 1);
+        QCOMPARE(packages[0].name, QStringLiteral("Paquete"));
+        QCOMPARE(packages[0].urls(), QStringList({QStringLiteral("https://a.com/x"), QStringLiteral("https://b.com/y")}));
     }
 
     void formatting()

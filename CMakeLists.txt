@@ -51,6 +51,8 @@ set(BATDOWNLOADER_SOURCES
     src/plugins/MediaPlugin.h           src/plugins/MediaPlugin.cpp
 
     src/decrypter/FilecryptPlugin.h     src/decrypter/FilecryptPlugin.cpp
+    src/decrypter/DlcContainer.h        src/decrypter/DlcContainer.cpp
+    src/decrypter/DlcService.cpp
     src/decrypter/ClickNLoadServer.h    src/decrypter/ClickNLoadServer.cpp
     src/decrypter/LinkCrawler.h         src/decrypter/LinkCrawler.cpp
 
@@ -123,6 +125,7 @@ if(BATDOWNLOADER_TESTS)
             tests/test_core.cpp
             src/core/LinkUtils.cpp
             src/core/Crc32.cpp
+            src/decrypter/DlcContainer.cpp
             src/third_party/Aes128.cpp)
         target_include_directories(batdownloader_tests PRIVATE src)
         target_compile_definitions(batdownloader_tests PRIVATE QT_NO_KEYWORDS)

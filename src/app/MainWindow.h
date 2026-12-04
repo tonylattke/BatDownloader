@@ -42,6 +42,8 @@ public:
 
 protected:
     void closeEvent(QCloseEvent *event) override;
+    void dragEnterEvent(QDragEnterEvent *event) override;
+    void dropEvent(QDropEvent *event) override;
 
 private:
     void buildPlugins();
@@ -61,6 +63,9 @@ private:
     void buildGrabberMenu(QMenu *menu);
     void editPassword(const QList<FilePackage *> &packages, PackageModel *model);
     void onClickNLoad(const CnlPackage &package);
+    // Abre archivos .dlc y listas de enlaces (.txt); devuelve el texto de las listas
+    QString openFiles(const QStringList &paths);
+    void openDlc(const QByteArray &data, const QString &sourceName, const QStringList &extraPasswords = {});
     void onAllFinished();
     void notify(const QString &title, const QString &message);
     void updateStatus();

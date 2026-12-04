@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QByteArray>
 #include <QHash>
 #include <QObject>
 #include <QStringList>
@@ -38,6 +39,8 @@ public:
 
 Q_SIGNALS:
     void received(const CnlPackage &package);
+    // /flash/addcrypted: un contenedor DLC (se descifra fuera, ver Dlc::decrypt)
+    void dlcReceived(const QByteArray &dlc, const CnlPackage &package);
     void error(const QString &message);
 
 private:

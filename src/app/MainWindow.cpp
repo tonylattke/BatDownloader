@@ -12,6 +12,7 @@
 #include "core/QueueStore.h"
 #include "core/SpeedLimiter.h"
 #include "decrypter/ClickNLoadServer.h"
+#include "decrypter/DlcContainer.h"
 #include "decrypter/FilecryptPlugin.h"
 #include "extract/ExtractionManager.h"
 #include "plugins/BrowserHosterPlugin.h"
@@ -32,6 +33,9 @@
 #include <QClipboard>
 #include <QCloseEvent>
 #include <QDesktopServices>
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QMimeData>
 #include <QDir>
 #include <QFile>
 #include <QFileDialog>
@@ -63,6 +67,7 @@ MainWindow::MainWindow(QWidget *parent)
 {
     setWindowTitle(QStringLiteral("BatDownloader"));
     resize(1400, 820);
+    setAcceptDrops(true); // arrastrar .dlc, listas .txt o enlaces a la ventana
 
     m_downloads = new PackageModel(this);
     m_grabber = new PackageModel(this);
@@ -145,15 +150,16 @@ void MainWindow::buildUi()
             m_tabs->setCurrentIndex(1);
         }
     });
-    file->addAction(tr("Abrir lista de enlaces (.txt)..."), this, [this] {
-        const QString path = QFileDialog::getOpenFileName(this, tr("Lista de enlaces"), QString(), tr("Texto (*.txt);;Todos (*)"));
-        if (path.isEmpty())
+    file->addAction(tr("Abrir contenedor DLC o lista de enlaces..."), QKeySequence(Qt::CTRL | Qt::Key_O), this, [this] {
+        const QStringList paths = QFileDialog::getOpenFileNames(
+            this, tr("Abrir contenedor DLC o lista de enlaces"), QString(),
+            tr("Contenedores y listas (*.dlc *.txt);;Contenedores DLC (*.dlc);;Texto (*.txt);;Todos (*)"));
+        if (paths.isEmpty())
             return;
-        QFile f(path);
-        if (f.open(QIODevice::ReadOnly)) {
-            m_crawler->addText(QString::fromUtf8(f.readAll()));
-            m_tabs->setCurrentIndex(1);
-        }
+        const QString text = openFiles(paths);
+        if (!LinkUtils::extractUrls(text).isEmpty())
+            m_crawler->addText(text);
+        m_tabs->setCurrentWidget(m_grabberView->parentWidget());
     });
     file->addSeparator();
     file->addAction(tr("Abrir carpeta de descargas"), this, [] {
@@ -466,6 +472,12 @@ void MainWindow::connectSignals()
     });
 
     connect(m_cnl, &ClickNLoadServer::received, this, &MainWindow::onClickNLoad);
+    connect(m_cnl, &ClickNLoadServer::dlcReceived, this, [this](const QByteArray &dlc, const CnlPackage &package) {
+        openDlc(dlc, package.packageName.isEmpty() ? tr("Click'n'Load") : package.packageName, package.passwords);
+        showNormal();
+        raise();
+        activateWindow();
+    });
     connect(m_cnl, &ClickNLoadServer::error, this, [this](const QString &message) { notify(tr("Click'n'Load"), message); });
 
     connect(m_clipboard, &ClipboardMonitor::linksFound, this, [this](const QString &text) {
@@ -506,20 +518,90 @@ void MainWindow::applySettings(const QString &key)
 void MainWindow::openArguments(const QStringList &arguments)
 {
     QStringList texts;
+    QStringList files;
     for (const QString &arg : arguments) {
-        if (arg.contains(QStringLiteral("://"))) {
+        if (arg.contains(QStringLiteral("://")))
             texts << arg;
-            continue;
-        }
-        QFile f(arg);
-        if (f.open(QIODevice::ReadOnly) && f.size() < 10 * 1024 * 1024)
-            texts << QString::fromUtf8(f.readAll());
+        else
+            files << arg;
     }
+    texts << openFiles(files);
     const QString text = texts.join(QLatin1Char('\n'));
-    if (LinkUtils::extractUrls(text).isEmpty())
-        return;
-    m_crawler->addText(text);
+    if (!LinkUtils::extractUrls(text).isEmpty())
+        m_crawler->addText(text);
+    if (!files.isEmpty() || !LinkUtils::extractUrls(text).isEmpty())
+        m_tabs->setCurrentWidget(m_grabberView->parentWidget());
+}
+
+QString MainWindow::openFiles(const QStringList &paths)
+{
+    QStringList texts;
+    for (const QString &path : paths) {
+        QFile f(path);
+        if (!f.open(QIODevice::ReadOnly) || f.size() > 10 * 1024 * 1024)
+            continue;
+        const QByteArray data = f.readAll();
+        if (path.endsWith(QStringLiteral(".dlc"), Qt::CaseInsensitive) || Dlc::looksLikeDlc(data))
+            openDlc(data, QFileInfo(path).completeBaseName());
+        else
+            texts << QString::fromUtf8(data);
+    }
+    return texts.join(QLatin1Char('\n'));
+}
+
+void MainWindow::openDlc(const QByteArray &data, const QString &sourceName, const QStringList &extraPasswords)
+{
+    m_statusMessage->setText(tr("Descifrando contenedor DLC %1 ...").arg(sourceName));
+    Dlc::decrypt(data, this, [this, sourceName, extraPasswords](const QList<Dlc::Package> &packages, const QString &error) {
+        if (packages.isEmpty()) {
+            const QString message = tr("No se pudo abrir el contenedor DLC %1: %2").arg(sourceName, error);
+            m_statusMessage->setText(message);
+            notify(tr("Contenedor DLC"), message);
+            return;
+        }
+        int total = 0;
+        for (const Dlc::Package &package : packages) {
+            CrawlOptions options;
+            options.packageName = package.name.isEmpty() ? sourceName : package.name;
+            const QStringList passwords = package.passwords + extraPasswords;
+            options.password = passwords.value(0);
+            options.comment = package.comment;
+            const QStringList urls = package.urls();
+            total += int(urls.size());
+            m_crawler->addUrls(urls, options);
+        }
+        const QString message = tr("Contenedor DLC %1: %n enlace(s) añadidos al Capturador", nullptr, total).arg(sourceName);
+        m_statusMessage->setText(message);
+        statusBar()->showMessage(message, 8000);
+        m_tabs->setCurrentWidget(m_grabberView->parentWidget());
+    });
+}
+
+void MainWindow::dragEnterEvent(QDragEnterEvent *event)
+{
+    if (event->mimeData()->hasUrls() || event->mimeData()->hasText())
+        event->acceptProposedAction();
+}
+
+void MainWindow::dropEvent(QDropEvent *event)
+{
+    const QMimeData *mime = event->mimeData();
+    QStringList files;
+    QStringList texts;
+    for (const QUrl &url : mime->urls()) {
+        if (url.isLocalFile())
+            files << url.toLocalFile();
+        else
+            texts << url.toString();
+    }
+    if (files.isEmpty() && texts.isEmpty() && mime->hasText())
+        texts << mime->text();
+    texts << openFiles(files);
+    const QString text = texts.join(QLatin1Char('\n'));
+    if (!LinkUtils::extractUrls(text).isEmpty())
+        m_crawler->addText(text);
     m_tabs->setCurrentWidget(m_grabberView->parentWidget());
+    event->acceptProposedAction();
 }
 
 void MainWindow::startupAutoStart()
