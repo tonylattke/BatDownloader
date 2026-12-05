@@ -2175,4 +2175,116 @@ What do you want to do?</translation>
         <translation>1fichier did not provide the download link</translation>
     </message>
 </context>
+<context>
+    <name>MediaExtractor</name>
+    <message>
+        <location filename="../src/social/MediaExtractor.cpp" line="357"/>
+        <source>%1 exige iniciar sesión para este contenido y no hay sesión iniciada en el navegador integrado. Pulsa «Iniciar sesión en %1», entra con tu cuenta y vuelve a pulsar «Analizar». También puedes gestionar tus cuentas en Opciones › Cuentas.</source>
+        <translation>%1 requires you to log in for this content and you are not logged in on the built-in browser. Press &quot;Log in to %1&quot;, sign in with your account and press &quot;Analyze&quot; again. You can also manage your accounts in Options › Accounts.</translation>
+    </message>
+</context>
+<context>
+    <name>SettingsPage</name>
+    <message>
+        <location filename="../src/ui/SettingsPage.cpp" line="289"/>
+        <source>Cuentas</source>
+        <translation>Accounts</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsPage.cpp" line="290"/>
+        <source>Inicia sesión en tus redes sociales para descargar stories, perfiles completos, álbumes, grupos y contenido privado o solo para seguidores. La sesión se abre en el navegador integrado (así funcionan los captchas y la verificación en dos pasos) y BatDownloader nunca ve tu contraseña: solo usa las cookies de la sesión.</source>
+        <translation>Log in to your social networks to download stories, whole profiles, albums, groups and private or followers-only content. The session is opened in the built-in browser (so captchas and two-step verification work) and BatDownloader never sees your password: it only uses the session cookies.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsPage.cpp" line="299"/>
+        <source>Iniciar sesión</source>
+        <translation>Log in</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsPage.cpp" line="300"/>
+        <source>Cerrar sesión</source>
+        <translation>Log out</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsPage.cpp" line="307"/>
+        <source>Sesión iniciada</source>
+        <translation>Logged in</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsPage.cpp" line="308"/>
+        <source>Sin sesión</source>
+        <translation>Not logged in</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsPage.cpp" line="309"/>
+        <source>Abrir</source>
+        <translation>Open</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsPage.cpp" line="323"/>
+        <source>¿Cerrar la sesión de %1 en BatDownloader? Tu cuenta no se ve afectada.</source>
+        <translation>Log out of %1 in BatDownloader? Your account is not affected.</translation>
+    </message>
+    <message>
+        <location filename="../src/ui/SettingsPage.cpp" line="329"/>
+        <source>Si prefieres no iniciar sesión aquí, en Opciones › Redes sociales puedes usar las cookies de tu navegador habitual (Firefox recomendado).</source>
+        <translation>If you prefer not to log in here, in Options › Social media you can use the cookies of your usual browser (Firefox recommended).</translation>
+    </message>
+</context>
+<context>
+    <name>SocialTab</name>
+    <message>
+        <location filename="../src/social/SocialTab.cpp" line="68"/>
+        <source>&lt;b style=&apos;font-size:15px&apos;&gt;Descargar de X/Twitter, Instagram, Facebook, YouTube, TikTok...&lt;/b&gt;</source>
+        <translation>&lt;b style=&apos;font-size:15px&apos;&gt;Download from X/Twitter, Instagram, Facebook, YouTube, TikTok...&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <location filename="../src/social/SocialTab.cpp" line="70"/>
+        <source>Pega el enlace de un tweet, post, carrusel, reel, story, highlight, vídeo, álbum o perfil completo y pulsa «Analizar». Para stories, grupos y contenido privado, inicia sesión una vez con los botones de abajo.</source>
+        <translation>Paste the link of a tweet, post, carousel, reel, story, highlight, video, album or whole profile and press &quot;Analyze&quot;. For stories, groups and private content, log in once with the buttons below.</translation>
+    </message>
+    <message>
+        <location filename="../src/social/SocialTab.cpp" line="103"/>
+        <source>Iniciar sesión en %1</source>
+        <translation>Log in to %1</translation>
+    </message>
+    <message>
+        <location filename="../src/social/SocialTab.cpp" line="104"/>
+        <source>Sesión iniciada en %1</source>
+        <translation>Logged in to %1</translation>
+    </message>
+</context>
+<context>
+    <name>JCoreBoxPlugin</name>
+    <message>
+        <location filename="../src/plugins/JCoreBoxPlugin.cpp" line="176"/>
+        <source>No se encontraron archivos en la carpeta de JCoreBox</source>
+        <translation>No files found in the JCoreBox folder</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/JCoreBoxPlugin.cpp" line="194"/>
+        <source>La carpeta de JCoreBox no existe</source>
+        <translation>The JCoreBox folder does not exist</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/JCoreBoxPlugin.cpp" line="195"/>
+        <source>JCoreBox no respondió (%1)</source>
+        <translation>JCoreBox did not respond (%1)</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/JCoreBoxPlugin.cpp" line="256"/>
+        <source>No se encontró el formulario de descarga de JCoreBox</source>
+        <translation>The JCoreBox download form was not found</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/JCoreBoxPlugin.cpp" line="260"/>
+        <source>Pidiendo el enlace de descarga a JCoreBox...</source>
+        <translation>Requesting the download link from JCoreBox...</translation>
+    </message>
+    <message>
+        <location filename="../src/plugins/JCoreBoxPlugin.cpp" line="286"/>
+        <source>JCoreBox no dio el enlace de descarga (%1)</source>
+        <translation>JCoreBox did not provide the download link (%1)</translation>
+    </message>
+</context>
 </TS>

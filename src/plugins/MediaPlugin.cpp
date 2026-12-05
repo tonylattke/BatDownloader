@@ -88,10 +88,13 @@ CrawledLink MediaPlugin::linkFor(const MediaItem &item, int quality, const QStri
         link.url = item.directUrl;
         link.name = item.fileName;
         link.pluginId = QStringLiteral("direct");
-        // Los CDN de Instagram y X a veces piden el Referer del sitio
+        // Los CDN de Instagram y Facebook a veces piden el Referer del sitio
+        // (los de Instagram llevan "instagram" en el nombre aunque sean de fbcdn.net)
         const QString host = LinkUtils::hostOf(QUrl(item.directUrl));
-        if (host.contains(QStringLiteral("cdninstagram")) || host.contains(QStringLiteral("fbcdn")))
+        if (host.contains(QStringLiteral("instagram")))
             link.extra.insert(QStringLiteral("headers"), QVariantMap{{QStringLiteral("Referer"), QStringLiteral("https://www.instagram.com/")}});
+        else if (host.contains(QStringLiteral("fbcdn")))
+            link.extra.insert(QStringLiteral("headers"), QVariantMap{{QStringLiteral("Referer"), QStringLiteral("https://www.facebook.com/")}});
         link.extra.insert(QStringLiteral("maxChunks"), 1);
         return link;
     }

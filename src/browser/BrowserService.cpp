@@ -86,12 +86,21 @@ void BrowserService::init()
     m_jar = new CookieJar;
     Net::nam()->setCookieJar(m_jar);
     QWebEngineCookieStore *store = m_profile->cookieStore();
+    m_cookiesTimer = new QTimer(this);
+    m_cookiesTimer->setSingleShot(true);
+    m_cookiesTimer->setInterval(500);
+    connect(m_cookiesTimer, &QTimer::timeout, this, &BrowserService::cookiesChanged);
     connect(store, &QWebEngineCookieStore::cookieAdded, this, [this](const QNetworkCookie &cookie) {
         m_jar->deleteCookie(cookie);
         m_jar->insertCookie(cookie);
+        if (!m_cookiesTimer->isActive())
+            m_cookiesTimer->start();
     });
-    connect(store, &QWebEngineCookieStore::cookieRemoved, this,
-            [this](const QNetworkCookie &cookie) { m_jar->deleteCookie(cookie); });
+    connect(store, &QWebEngineCookieStore::cookieRemoved, this, [this](const QNetworkCookie &cookie) {
+        m_jar->deleteCookie(cookie);
+        if (!m_cookiesTimer->isActive())
+            m_cookiesTimer->start();
+    });
     store->loadAllCookies();
 
     connect(m_profile, &QWebEngineProfile::downloadRequested, this, &BrowserService::onDownloadRequested);
@@ -140,6 +149,29 @@ void BrowserService::clearCookies()
         m_profile->cookieStore()->deleteAllCookies();
     if (m_jar)
         m_jar->clear();
+    Q_EMIT cookiesChanged();
+}
+
+void BrowserService::deleteCookies(const QStringList &domains)
+{
+    if (!m_jar)
+        return;
+    for (const QNetworkCookie &c : m_jar->cookies()) {
+        QString d = c.domain();
+        if (d.startsWith(QLatin1Char('.')))
+            d.remove(0, 1);
+        bool match = false;
+        for (const QString &want : domains)
+            if (d == want || d.endsWith(QLatin1Char('.') + want))
+                match = true;
+        if (!match)
+            continue;
+        // El almacén del navegador avisa (cookieRemoved) y eso la quita también del tarro
+        if (m_profile)
+            m_profile->cookieStore()->deleteCookie(c);
+        m_jar->deleteCookie(c);
+    }
+    Q_EMIT cookiesChanged();
 }
 
 QWebEnginePage *BrowserService::createPopup(BrowserPage *opener)

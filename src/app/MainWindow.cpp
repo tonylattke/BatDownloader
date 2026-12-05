@@ -20,6 +20,7 @@
 #include "plugins/GofilePlugin.h"
 #include "plugins/MediaPlugin.h"
 #include "plugins/MediafirePlugin.h"
+#include "plugins/JCoreBoxPlugin.h"
 #include "plugins/MegaPlugin.h"
 #include "plugins/OneFichierPlugin.h"
 #include "plugins/PixeldrainPlugin.h"
@@ -118,6 +119,7 @@ void MainWindow::buildPlugins()
     m_registry->add(new MediafirePlugin);
     m_registry->add(new MegaPlugin);
     m_registry->add(new OneFichierPlugin);
+    m_registry->add(new JCoreBoxPlugin);
     m_registry->add(new MediaPlugin);
     m_registry->add(new BrowserHosterPlugin);
     m_registry->add(new DirectHttpPlugin);
@@ -522,6 +524,10 @@ void MainWindow::connectSignals()
 
     connect(Settings::instance(), &Settings::changed, this, &MainWindow::applySettings);
     connect(m_settingsPage, &SettingsPage::clearBrowserDataRequested, this, [] { BrowserService::instance()->clearCookies(); });
+    connect(m_settingsPage, &SettingsPage::openInBrowser, this, [this](const QUrl &url) {
+        m_browser->openUrl(url);
+        m_tabs->setCurrentWidget(m_browser);
+    });
     connect(m_settingsPage, &SettingsPage::restartRequested, this, [this] {
         m_restarting = true;
         m_quitting = true;

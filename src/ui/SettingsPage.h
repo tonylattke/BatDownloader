@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QUrl>
+
 #include <QWidget>
 
 class QCheckBox;
@@ -22,6 +24,7 @@ public:
 Q_SIGNALS:
     void clearBrowserDataRequested();
     void restartRequested();
+    void openInBrowser(const QUrl &url);
 
 private:
     QFormLayout *addSection(const QString &title, const QIcon &icon, const QString &description);
@@ -41,6 +44,7 @@ private:
     void buildSocial();
     void buildTools();
     void buildInterface();
+    void buildAccounts();
 
     QListWidget *m_list;
     QStackedWidget *m_stack;

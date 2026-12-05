@@ -1,6 +1,7 @@
 #include "MediaExtractor.h"
 
 #include "app/Settings.h"
+#include "social/Accounts.h"
 #include "browser/BrowserService.h"
 #include "core/LinkUtils.h"
 #include "extract/ToolManager.h"
@@ -191,17 +192,14 @@ QString lastError(const QString &output)
 
 bool MediaExtractor::isSocialHost(const QString &host)
 {
-    return host == QStringLiteral("twitter.com") || host == QStringLiteral("x.com") || host == QStringLiteral("mobile.twitter.com")
-           || host == QStringLiteral("mobile.x.com") || host == QStringLiteral("instagram.com")
-           || host.endsWith(QStringLiteral(".instagram.com"));
+    // Las redes con cuenta (Instagram, X, Facebook): gallery-dl + yt-dlp y sesión
+    return Accounts::forHost(host) != nullptr;
 }
 
 QStringList MediaExtractor::cookieDomains(const QString &host)
 {
-    if (host.contains(QStringLiteral("instagram")))
-        return {QStringLiteral("instagram.com")};
-    if (host.contains(QStringLiteral("twitter")) || host == QStringLiteral("x.com") || host.endsWith(QStringLiteral(".x.com")))
-        return {QStringLiteral("x.com"), QStringLiteral("twitter.com")};
+    if (const Accounts::Platform *p = Accounts::forHost(host))
+        return p->domains;
     // Para el resto, solo las cookies de ese sitio
     QString base = host;
     const QStringList parts = host.split(QLatin1Char('.'));
@@ -212,31 +210,22 @@ QStringList MediaExtractor::cookieDomains(const QString &host)
 
 bool MediaExtractor::hasSession(const QString &host)
 {
-    CookieJar *jar = BrowserService::instance()->cookieJar();
-    if (!jar)
+    if (const Accounts::Platform *p = Accounts::forHost(host))
+        return Accounts::isLoggedIn(*p);
+    return !ToolManager::instance()->exportCookies(cookieDomains(host)).isEmpty();
+}
+
+bool MediaExtractor::isFacebookVideo(const QUrl &url)
+{
+    const Accounts::Platform *p = Accounts::forHost(url.host());
+    if (!p || p->id != QStringLiteral("facebook"))
         return false;
-    QByteArray sessionCookie;
-    if (host.contains(QStringLiteral("instagram")))
-        sessionCookie = "sessionid";
-    else if (host.contains(QStringLiteral("twitter")) || host == QStringLiteral("x.com") || host.endsWith(QStringLiteral(".x.com")))
-        sessionCookie = "auth_token";
-    else
-        return !ToolManager::instance()->exportCookies(cookieDomains(host)).isEmpty();
-    const QStringList domains = cookieDomains(host);
-    const QDateTime now = QDateTime::currentDateTimeUtc();
-    for (const QNetworkCookie &c : jar->cookies()) {
-        if (c.name() != sessionCookie || c.value().isEmpty())
-            continue;
-        if (!c.isSessionCookie() && c.expirationDate().isValid() && c.expirationDate() < now)
-            continue;
-        QString d = c.domain();
-        if (d.startsWith(QLatin1Char('.')))
-            d.remove(0, 1);
-        for (const QString &want : domains)
-            if (d == want || d.endsWith(QLatin1Char('.') + want))
-                return true;
-    }
-    return false;
+    const QString host = LinkUtils::hostOf(url);
+    const QString path = url.path();
+    return host == QStringLiteral("fb.watch") || path.contains(QStringLiteral("/videos/")) || path.startsWith(QStringLiteral("/watch"))
+           || path.startsWith(QStringLiteral("/reel/")) || path.startsWith(QStringLiteral("/reels/"))
+           || path.startsWith(QStringLiteral("/share/v/")) || path.startsWith(QStringLiteral("/share/r/"))
+           || path.startsWith(QStringLiteral("/live/")) || url.query().contains(QStringLiteral("v="));
 }
 
 QString MediaExtractor::externalCookieBrowser()
@@ -266,8 +255,14 @@ QStringList MediaExtractor::cookieArgs(const QString &url)
 bool MediaExtractor::requiresLogin(const QUrl &url)
 {
     const QString host = LinkUtils::hostOf(url);
-    // Las stories y highlights de Instagram solo se ven con sesión iniciada
-    return host.contains(QStringLiteral("instagram")) && url.path().startsWith(QStringLiteral("/stories/"));
+    // Las stories y highlights de Instagram y Facebook solo se ven con sesión iniciada;
+    // en Facebook también los grupos
+    if (host.contains(QStringLiteral("instagram")))
+        return url.path().startsWith(QStringLiteral("/stories/"));
+    const Accounts::Platform *p = Accounts::forHost(host);
+    if (p && p->id == QStringLiteral("facebook"))
+        return url.path().startsWith(QStringLiteral("/stories/")) || url.path().startsWith(QStringLiteral("/groups/"));
+    return false;
 }
 
 bool MediaExtractor::looksLikeLoginError(const QString &error)
@@ -355,16 +350,13 @@ void MediaExtractor::extract(const QString &url, Done done)
             done(items, error);
             return;
         }
-        QString site = host;
-        if (host.contains(QStringLiteral("instagram")))
-            site = QStringLiteral("Instagram");
-        else if (host.contains(QStringLiteral("twitter")) || host == QStringLiteral("x.com") || host.endsWith(QStringLiteral(".x.com")))
-            site = QStringLiteral("X");
+        const Accounts::Platform *platform = Accounts::forHost(host);
+        const QString site = platform ? platform->name : host;
         QString help;
         if (!hasSession(host))
             help = tr("%1 exige iniciar sesión para este contenido y no hay sesión iniciada en el navegador integrado. "
                       "Pulsa «Iniciar sesión en %1», entra con tu cuenta y vuelve a pulsar «Analizar». "
-                      "También puedes usar las cookies de tu navegador habitual en Opciones › Redes sociales.")
+                      "También puedes gestionar tus cuentas en Opciones › Cuentas.")
                        .arg(site);
         else
             help = tr("%1 ha rechazado la sesión del navegador integrado (puede haber caducado o la cuenta no tiene acceso). "
@@ -376,9 +368,12 @@ void MediaExtractor::extract(const QString &url, Done done)
         runYtDlp(url, [done](const QList<MediaItem> &items, const QString &error) { done(items, error); });
         return;
     }
-    // X/Instagram: gallery-dl encuentra fotos y vídeos; yt-dlp como respaldo (y al revés)
-    const bool twitterWithoutLogin = !host.contains(QStringLiteral("instagram")) && !hasSession(host)
-                                     && externalCookieBrowser().isEmpty();
+    // X/Instagram/Facebook: gallery-dl encuentra fotos, álbumes y perfiles enteros; yt-dlp
+    // como respaldo (y al revés). Primero yt-dlp para los vídeos y reels de Facebook y
+    // para X sin sesión (gallery-dl la necesita)
+    const Accounts::Platform *platform = Accounts::forHost(host);
+    const bool isX = platform && platform->id == QStringLiteral("x");
+    const bool twitterWithoutLogin = (isX && !hasSession(host) && externalCookieBrowser().isEmpty()) || isFacebookVideo(QUrl(url));
     auto first = [this, twitterWithoutLogin](const QString &u, std::function<void(QList<MediaItem>, QString)> cb) {
         if (twitterWithoutLogin)
             runYtDlp(u, cb);

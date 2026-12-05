@@ -1,5 +1,8 @@
 #include "SocialTab.h"
 
+#include "browser/BrowserService.h"
+#include "social/Accounts.h"
+
 #include "app/Settings.h"
 #include "core/LinkUtils.h"
 #include "core/Net.h"
@@ -62,10 +65,10 @@ SocialTab::SocialTab(QWidget *parent)
     auto *layout = new QVBoxLayout(this);
     layout->setContentsMargins(16, 12, 16, 12);
 
-    auto *title = new QLabel(tr("<b style='font-size:15px'>Descargar de X/Twitter, Instagram, YouTube, TikTok...</b>"), this);
+    auto *title = new QLabel(tr("<b style='font-size:15px'>Descargar de X/Twitter, Instagram, Facebook, YouTube, TikTok...</b>"), this);
     layout->addWidget(title);
-    auto *hint = new QLabel(tr("Pega el enlace de un tweet, post, carrusel, reel, story, highlight o vídeo y pulsa «Analizar». "
-                               "Para stories y contenido privado, inicia sesión una vez en la pestaña Navegador."),
+    auto *hint = new QLabel(tr("Pega el enlace de un tweet, post, carrusel, reel, story, highlight, vídeo, álbum o perfil completo y pulsa "
+                               "«Analizar». Para stories, grupos y contenido privado, inicia sesión una vez con los botones de abajo."),
                             this);
     hint->setWordWrap(true);
     hint->setStyleSheet(QStringLiteral("color:#6c7382;"));
@@ -73,7 +76,7 @@ SocialTab::SocialTab(QWidget *parent)
 
     auto *row = new QHBoxLayout;
     m_url = new QLineEdit(this);
-    m_url->setPlaceholderText(QStringLiteral("https://x.com/usuario/status/123...   ·   https://www.instagram.com/p/..."));
+    m_url->setPlaceholderText(QStringLiteral("https://x.com/usuario/status/123...   ·   https://www.instagram.com/p/...   ·   https://www.facebook.com/..."));
     m_url->setClearButtonEnabled(true);
     auto *paste = new QPushButton(tr("Pegar"), this);
     m_analyze = new QPushButton(tr("Analizar"), this);
@@ -90,10 +93,24 @@ SocialTab::SocialTab(QWidget *parent)
     m_quality->setCurrentIndex(Settings::instance()->socialQuality());
     options->addWidget(m_quality);
     options->addStretch(1);
-    auto *loginInstagram = new QPushButton(tr("Iniciar sesión en Instagram"), this);
-    auto *loginX = new QPushButton(tr("Iniciar sesión en X"), this);
-    options->addWidget(loginInstagram);
-    options->addWidget(loginX);
+    // Un botón por cuenta: muestra si hay sesión y la abre en el navegador integrado
+    for (const Accounts::Platform &platform : Accounts::platforms()) {
+        auto *button = new QPushButton(this);
+        const QString id = platform.id;
+        auto refresh = [button, id] {
+            const Accounts::Platform *p = Accounts::byId(id);
+            const bool on = p && Accounts::isLoggedIn(*p);
+            button->setText(on ? QStringLiteral("✓ %1").arg(p->name) : tr("Iniciar sesión en %1").arg(p ? p->name : id));
+            button->setToolTip(on ? tr("Sesión iniciada en %1").arg(p->name) : QString());
+        };
+        refresh();
+        connect(BrowserService::instance(), &BrowserService::cookiesChanged, button, refresh);
+        connect(button, &QPushButton::clicked, this, [this, id] {
+            if (const Accounts::Platform *p = Accounts::byId(id))
+                Q_EMIT openInBrowser(Accounts::isLoggedIn(*p) ? QUrl(QStringLiteral("https://") + p->domains.first()) : p->loginUrl);
+        });
+        options->addWidget(button);
+    }
     layout->addLayout(options);
 
     m_status = new QLabel(this);
@@ -138,9 +155,6 @@ SocialTab::SocialTab(QWidget *parent)
     connect(m_url, &QLineEdit::returnPressed, this, [this] { analyze(m_url->text().trimmed()); });
     connect(m_quality, &QComboBox::currentIndexChanged, this,
             [](int q) { Settings::instance()->setValue(QStringLiteral("social/quality"), q); });
-    connect(loginInstagram, &QPushButton::clicked, this,
-            [this] { Q_EMIT openInBrowser(QUrl(QStringLiteral("https://www.instagram.com/accounts/login/"))); });
-    connect(loginX, &QPushButton::clicked, this, [this] { Q_EMIT openInBrowser(QUrl(QStringLiteral("https://x.com/i/flow/login"))); });
     auto setAll = [this](bool on) {
         for (int i = 0; i < m_grid->count(); ++i)
             m_grid->item(i)->setCheckState(on ? Qt::Checked : Qt::Unchecked);

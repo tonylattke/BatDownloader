@@ -14,6 +14,7 @@
 class QWebEngineDownloadRequest;
 class QWebEngineProfile;
 class BrowserTab;
+class QTimer;
 
 // Tarro de cookies que refleja el del navegador integrado: así el motor HTTP y
 // las herramientas externas usan la misma sesión (Cloudflare, inicio de sesión en Instagram...)
@@ -61,6 +62,8 @@ public:
     BrowserPage *openTab(const QUrl &url, const QString &requestId = {}, bool focus = true, const QString &banner = {});
     void closeRequest(const QString &requestId);
     void clearCookies();
+    // Borra las cookies de esos dominios (y subdominios): cierra la sesión en esos sitios
+    void deleteCookies(const QStringList &domains);
 
     // Abre url y espera a que el usuario llegue a la descarga (captcha, espera,
     // botón "Free download"...). La primera descarga que salga de esa pestaña
@@ -77,6 +80,8 @@ public:
 
 Q_SIGNALS:
     void attentionNeeded(const QString &message);
+    // Las cookies han cambiado (inicio o cierre de sesión); agrupado, como mucho dos veces por segundo
+    void cookiesChanged();
     // El usuario cerró la pestaña de una petición
     void requestClosed(const QString &requestId);
     // Descarga iniciada a mano en el navegador integrado (sin petición asociada)
@@ -89,6 +94,7 @@ private:
 
     QWebEngineProfile *m_profile = nullptr;
     CookieJar *m_jar = nullptr;
+    QTimer *m_cookiesTimer = nullptr;
     QPointer<BrowserTab> m_tab;
     QHash<QString, std::function<void(QWebEngineDownloadRequest *)>> m_captures;
 

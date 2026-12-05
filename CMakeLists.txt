@@ -50,6 +50,7 @@ set(BATDOWNLOADER_SOURCES
     src/plugins/MegaCrypto.h            src/plugins/MegaCrypto.cpp
     src/plugins/MegaPlugin.h            src/plugins/MegaPlugin.cpp
     src/plugins/OneFichierPlugin.h      src/plugins/OneFichierPlugin.cpp
+    src/plugins/JCoreBoxPlugin.h        src/plugins/JCoreBoxPlugin.cpp
     src/plugins/MediafirePlugin.h       src/plugins/MediafirePlugin.cpp
     src/plugins/BrowserHosterPlugin.h   src/plugins/BrowserHosterPlugin.cpp
     src/plugins/MediaPlugin.h           src/plugins/MediaPlugin.cpp
@@ -64,6 +65,7 @@ set(BATDOWNLOADER_SOURCES
     src/browser/BrowserTab.h            src/browser/BrowserTab.cpp
     src/browser/BrowserDownloadTask.h   src/browser/BrowserDownloadTask.cpp
 
+    src/social/Accounts.h               src/social/Accounts.cpp
     src/social/MediaExtractor.h         src/social/MediaExtractor.cpp
     src/social/SocialTab.h              src/social/SocialTab.cpp
 

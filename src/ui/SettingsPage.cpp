@@ -2,6 +2,8 @@
 
 #include "app/Language.h"
 #include "app/Settings.h"
+#include "browser/BrowserService.h"
+#include "social/Accounts.h"
 #include "extract/ToolManager.h"
 
 #include <QCheckBox>
@@ -42,6 +44,7 @@ SettingsPage::SettingsPage(QWidget *parent)
     buildExtractor();
     buildBrowser();
     buildSocial();
+    buildAccounts();
     buildTools();
     buildInterface();
     m_list->setCurrentRow(0);
@@ -278,6 +281,56 @@ void SettingsPage::buildSocial()
     cookieHint->setWordWrap(true);
     cookieHint->setStyleSheet(QStringLiteral("color:#6c7382;"));
     f->addRow(cookieHint);
+}
+
+void SettingsPage::buildAccounts()
+{
+    QFormLayout *f = addSection(
+        tr("Cuentas"), style()->standardIcon(QStyle::SP_DialogApplyButton),
+        tr("Inicia sesión en tus redes sociales para descargar stories, perfiles completos, álbumes, grupos y contenido "
+           "privado o solo para seguidores. La sesión se abre en el navegador integrado (así funcionan los captchas y la "
+           "verificación en dos pasos) y BatDownloader nunca ve tu contraseña: solo usa las cookies de la sesión."));
+    for (const Accounts::Platform &platform : Accounts::platforms()) {
+        const QString id = platform.id;
+        auto *row = new QWidget;
+        auto *h = new QHBoxLayout(row);
+        h->setContentsMargins(0, 0, 0, 0);
+        auto *state = new QLabel(row);
+        auto *login = new QPushButton(tr("Iniciar sesión"), row);
+        auto *logout = new QPushButton(tr("Cerrar sesión"), row);
+        h->addWidget(state, 1);
+        h->addWidget(login);
+        h->addWidget(logout);
+        auto refresh = [id, state, login, logout] {
+            const Accounts::Platform *p = Accounts::byId(id);
+            const bool on = p && Accounts::isLoggedIn(*p);
+            state->setText(on ? QStringLiteral("<span style='color:#a8d07a'>● %1</span>").arg(tr("Sesión iniciada"))
+                              : QStringLiteral("<span style='color:#6c7382'>○ %1</span>").arg(tr("Sin sesión")));
+            login->setText(on ? tr("Abrir") : tr("Iniciar sesión"));
+            logout->setEnabled(on);
+        };
+        refresh();
+        connect(BrowserService::instance(), &BrowserService::cookiesChanged, state, refresh);
+        connect(login, &QPushButton::clicked, this, [this, id] {
+            if (const Accounts::Platform *p = Accounts::byId(id))
+                Q_EMIT openInBrowser(Accounts::isLoggedIn(*p) ? QUrl(QStringLiteral("https://") + p->domains.first()) : p->loginUrl);
+        });
+        connect(logout, &QPushButton::clicked, this, [this, id] {
+            const Accounts::Platform *p = Accounts::byId(id);
+            if (!p)
+                return;
+            if (QMessageBox::question(this, tr("Cerrar sesión"),
+                                      tr("¿Cerrar la sesión de %1 en BatDownloader? Tu cuenta no se ve afectada.").arg(p->name))
+                == QMessageBox::Yes)
+                Accounts::logout(*p);
+        });
+        f->addRow(platform.name, row);
+    }
+    auto *hint = new QLabel(tr("Si prefieres no iniciar sesión aquí, en Opciones › Redes sociales puedes usar las cookies de "
+                               "tu navegador habitual (Firefox recomendado)."));
+    hint->setWordWrap(true);
+    hint->setStyleSheet(QStringLiteral("color:#6c7382;"));
+    f->addRow(hint);
 }
 
 void SettingsPage::buildTools()

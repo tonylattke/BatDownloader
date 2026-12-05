@@ -51,6 +51,8 @@ public:
     static QString externalCookieBrowser();
     static bool looksLikeLoginError(const QString &error);
     static bool requiresLogin(const QUrl &url);
+    // Vídeo, reel o directo de Facebook (mejor con yt-dlp que con gallery-dl)
+    static bool isFacebookVideo(const QUrl &url);
 
 private:
     void runGalleryDl(const QString &url, std::function<void(QList<MediaItem>, QString)> done);
